@@ -8,7 +8,7 @@ web
 
 ## Stack
 
-React + Vite + TypeScript, installable PWA (vite-plugin-pwa), Dexie.js over IndexedDB, FSRS scheduling. No backend. Static hosting.
+React + Vite + TypeScript, installable PWA (vite-plugin-pwa), Dexie.js over IndexedDB, FSRS scheduling. No backend. Static hosting. Claude API called from the browser for AI card generation.
 
 ## Users
 
@@ -32,7 +32,8 @@ Short sessions on a phone, often one-handed, sometimes without connectivity. Bul
 - Cards: front/back text (images later).
 - Study session: reveal answer, rate Again / Hard / Good / Easy.
 - Home: due counts per deck, daily streak.
-- Settings: daily new-card limit, theme, export/import.
+- Settings: daily new-card limit, theme, export/import, Claude API key and model.
+- AI card generation (v1): paste a text, Claude proposes question/answer cards, the user reviews, edits or discards each one before saving them to a deck. Calls the Claude API directly from the browser with the user's own prepaid API key, stored only on the device. Works only online; the rest of the app stays offline.
 - Offline-first; all data on device; data is per-browser/per-installed-app.
 - Not for sale; personal use only.
 
