@@ -30,9 +30,9 @@ Short sessions on a phone, often one-handed, sometimes without connectivity. Bul
 
 - Decks: create, rename, delete.
 - Cards: front/back text (images later).
-- Study session: reveal answer, rate Again / Hard / Good / Easy.
+- Study session: reveal answer, rate Again / Hard / Good / Easy. Reviews run in batches of a user-chosen size (setting "cards per batch", e.g. 5, 10, 20 or all). After each batch the user sees a short summary and chooses to continue with the next batch or stop for now.
 - Home: due counts per deck, daily streak.
-- Settings: daily new-card limit, theme, export/import, Claude API key and model.
+- Settings: cards per batch, daily new-card limit, theme, export/import, Claude API key and model.
 - AI card generation (v1): paste a text, Claude proposes question/answer cards, the user reviews, edits or discards each one before saving them to a deck. Calls the Claude API directly from the browser with the user's own prepaid API key, stored only on the device. Works only online; the rest of the app stays offline.
 - Offline-first; all data on device; data is per-browser/per-installed-app.
 - Not for sale; personal use only.
