@@ -46,8 +46,9 @@ export default function DeckScreen() {
 
   async function deleteDeck() {
     if (!confirm(`¿Borrar el mazo «${deck!.name}» y sus ${cards!.length} tarjetas? No se puede deshacer.`)) return
-    await db.transaction('rw', db.decks, db.cards, db.logs, async () => {
+    await db.transaction('rw', db.decks, db.cards, db.logs, db.chats, async () => {
       await db.cards.where('deckId').equals(deckId).delete()
+      await db.chats.where('deckId').equals(deckId).delete()
       await db.logs.where('deckId').equals(deckId).delete()
       await db.decks.delete(deckId)
     })

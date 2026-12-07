@@ -61,8 +61,9 @@ export function CardForm({ deck, card, onDone }: Props) {
 
   async function remove() {
     if (!card || !confirm('¿Eliminar esta tarjeta? Se perderá su historial de repasos.')) return
-    await db.transaction('rw', db.cards, db.logs, async () => {
+    await db.transaction('rw', db.cards, db.logs, db.chats, async () => {
       await db.logs.where('cardId').equals(card.id).delete()
+      await db.chats.delete(card.id)
       await db.cards.delete(card.id)
     })
     onDone()

@@ -54,11 +54,21 @@ export interface Setting {
   value: unknown
 }
 
+/** Conversación con Claude sobre una tarjeta (una por tarjeta). */
+export interface ChatRecord {
+  cardId: string
+  deckId: string
+  /** Mensajes tal como se envían a la API (las respuestas, con sus bloques originales). */
+  history: unknown[]
+  updatedAt: number
+}
+
 export const db = new Dexie('flashcards') as Dexie & {
   decks: EntityTable<Deck, 'id'>
   cards: EntityTable<Card, 'id'>
   logs: EntityTable<ReviewLog, 'id'>
   settings: EntityTable<Setting, 'key'>
+  chats: EntityTable<ChatRecord, 'cardId'>
 }
 
 db.version(1).stores({
@@ -66,6 +76,10 @@ db.version(1).stores({
   cards: 'id, deckId, due, state, createdAt',
   logs: '++id, cardId, deckId, review',
   settings: 'key',
+})
+
+db.version(2).stores({
+  chats: 'cardId, deckId',
 })
 
 export function newId(): string {

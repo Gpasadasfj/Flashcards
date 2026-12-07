@@ -69,7 +69,21 @@ export function CardChat({ card, deck, revealed, history, onHistory, onClose }: 
   return (
     <div className="modal chat" role="dialog" aria-label="Preguntar a Claude sobre esta tarjeta">
       <div className="navbar center">
-        <span />
+        {history.length > 0 && streaming === null ? (
+          <button
+            className="navlink"
+            onClick={() => {
+              if (confirm('¿Borrar esta conversación y empezar de cero?')) {
+                setError(null)
+                onHistory([])
+              }
+            }}
+          >
+            Borrar
+          </button>
+        ) : (
+          <span />
+        )}
         <h1>Preguntar a Claude</h1>
         <button className="navlink bold" onClick={onClose}>Listo</button>
       </div>

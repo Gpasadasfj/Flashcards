@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
+import { useLiveQuery } from 'dexie-react-hooks'
 import { Rating, type Grade } from 'ts-fsrs'
 import { db, type Card, type Deck } from '../db'
 import { buildQueue, getStreak, newStartedToday } from '../queue'
@@ -13,6 +14,11 @@ import type { ChatHistory } from '../ai'
 import { Cards, ChatBubble, Close, DeckGlyph, Flame, Pencil } from '../components/Icons'
 
 type Tally = Record<Grade, number>
+
+function saveChat(card: Card, history: ChatHistory) {
+  if (history.length === 0) return db.chats.delete(card.id)
+  return db.chats.put({ cardId: card.id, deckId: card.deckId, history, updatedAt: Date.now() })
+}
 const EMPTY_TALLY: Tally = { [Rating.Again]: 0, [Rating.Hard]: 0, [Rating.Good]: 0, [Rating.Easy]: 0 } as Tally
 
 interface Summary {
@@ -41,8 +47,6 @@ export default function Study() {
   const [summary, setSummary] = useState<Summary | null>(null)
   const [editing, setEditing] = useState(false)
   const [chatOpen, setChatOpen] = useState(false)
-  // La conversación es de cada tarjeta: se vacía al pasar a la siguiente.
-  const [chat, setChat] = useState<{ cardId: string; history: ChatHistory } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const startBatch = useCallback(async () => {
@@ -73,6 +77,8 @@ export default function Study() {
   }, [startBatch])
 
   const card = batch && index < batch.length ? batch[index] : null
+  // El chat de cada tarjeta se guarda: al volver a salir la tarjeta, sigue ahí.
+  const chat = useLiveQuery(() => (card ? db.chats.get(card.id) : undefined), [card?.id])
 
   const rate = useCallback(
     async (grade: Grade) => {
@@ -115,6 +121,7 @@ export default function Study() {
   }
 
   const deck = decks.get(card.deckId)
+  const chatHistory = (chat?.cardId === card.id ? chat.history : []) as ChatHistory
   const preview = revealed ? previewDue(card) : null
   const now = Date.now()
 
@@ -174,7 +181,7 @@ export default function Study() {
       {deck && (
         <button className="fab" aria-label="Preguntar a Claude sobre esta tarjeta" onClick={() => setChatOpen(true)}>
           <ChatBubble />
-          {chat?.cardId === card.id && chat.history.length > 0 && <span className="dot-badge" />}
+          {chatHistory.length > 0 && <span className="dot-badge" />}
         </button>
       )}
 
@@ -183,8 +190,8 @@ export default function Study() {
           card={card}
           deck={deck}
           revealed={revealed}
-          history={chat?.cardId === card.id ? chat.history : []}
-          onHistory={(history) => setChat({ cardId: card.id, history })}
+          history={chatHistory}
+          onHistory={(history) => saveChat(card, history)}
           onClose={() => setChatOpen(false)}
         />
       )}
