@@ -293,3 +293,9 @@ a { color: var(--accent); }
 .chat-input .send { flex: none; width: 38px; height: 38px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; display: flex; align-items: center; justify-content: center; cursor: pointer; }
 .chat-input .send:disabled { opacity: 0.35; cursor: default; }
 @media (prefers-reduced-motion: reduce) { .typing i, .bubble { animation: none; } }
+
+/* ---------- Puntuación de cada tarjeta ---------- */
+.score { font-size: 12px; font-weight: 600; line-height: 16px; padding: 1px 7px; border-radius: 999px; white-space: nowrap; }
+.score.good { background: var(--good-bg, rgba(52, 199, 89, 0.16)); color: var(--green-text); }
+.score.mid { background: rgba(255, 149, 0, 0.16); color: var(--orange-text); }
+.score.bad { background: var(--again-bg); color: var(--again-fg); }

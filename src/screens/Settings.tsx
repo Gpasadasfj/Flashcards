@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MODELS, setSetting, useSettings, type ModelId, type Theme } from '../settings'
+import type { StudyOrder } from '../queue'
 import { deleteAllData, exportBackup, importFile } from '../backup'
 import { relativeDays } from '../format'
 import { ChevronLeft, ChevronRight, Download, Upload } from '../components/Icons'
@@ -12,6 +13,17 @@ const THEMES: { value: Theme; label: string }[] = [
   { value: 'dark', label: 'Oscuro' },
 ]
 const NEW_PER_DAY = [0, 5, 10, 15, 20, 30, 50, 100]
+const ORDERS: { value: StudyOrder; label: string }[] = [
+  { value: 'spaced', label: 'Repetición espaciada' },
+  { value: 'sequential', label: 'En orden' },
+  { value: 'random', label: 'Aleatorio' },
+]
+const SCORE_WINDOWS = [
+  { value: 5, label: 'Últimos 5 repasos' },
+  { value: 10, label: 'Últimos 10 repasos' },
+  { value: 20, label: 'Últimos 20 repasos' },
+  { value: 0, label: 'Todos los repasos' },
+]
 
 export default function SettingsScreen() {
   const s = useSettings()
@@ -76,8 +88,30 @@ export default function SettingsScreen() {
             ))}
           </select>
         </label>
+        <label className="row row-sep">
+          <span style={{ flex: 1 }}>Orden de las tarjetas</span>
+          <span className="row-value">{ORDERS.find((o) => o.value === s.order)?.label}</span>
+          <ChevronRight />
+          <select aria-label="Orden de las tarjetas" value={s.order} onChange={(e) => setSetting('order', e.target.value as StudyOrder)} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+            {ORDERS.map((o) => (
+              <option key={o.value} value={o.value}>{o.label}</option>
+            ))}
+          </select>
+        </label>
+        <label className="row row-sep">
+          <span style={{ flex: 1 }}>Puntuación</span>
+          <span className="row-value">{SCORE_WINDOWS.find((w) => w.value === s.scoreWindow)?.label}</span>
+          <ChevronRight />
+          <select aria-label="Repasos que cuentan para la puntuación" value={s.scoreWindow} onChange={(e) => setSetting('scoreWindow', Number(e.target.value))} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+            {SCORE_WINDOWS.map((w) => (
+              <option key={w.value} value={w.value}>{w.label}</option>
+            ))}
+          </select>
+        </label>
       </div>
-      <p className="footnote">Al terminar cada tanda eliges si sigues o paras. Las nuevas se mezclan con los repasos.</p>
+      <p className="footnote">
+        Al terminar cada tanda eliges si sigues o paras. {s.order === 'spaced' ? 'Con repetición espaciada sale primero lo más urgente y las nuevas se mezclan con los repasos.' : s.order === 'sequential' ? 'En orden: las tarjetas salen en el orden en que las creaste.' : 'Aleatorio: las tarjetas de hoy salen mezcladas al azar.'} El orden no cambia qué tarjetas tocan hoy, solo cómo salen. La puntuación es el porcentaje de aciertos («Otra vez» cuenta como fallo).
+      </p>
 
       <h2 className="section-title">Generar con IA</h2>
       <div className="group">

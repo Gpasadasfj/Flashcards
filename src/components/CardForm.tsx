@@ -3,6 +3,8 @@ import { useRef, useState } from 'react'
 import { db, type Card, type Deck } from '../db'
 import { makeCard, isNew } from '../scheduler'
 import { dueLabel } from '../format'
+import { useSettings } from '../settings'
+import { scoreCards } from '../score'
 import { ChevronRight, Plus } from './Icons'
 import { Switch, useAutoGrow, useToast } from './ui'
 
@@ -16,6 +18,9 @@ interface Props {
 export function CardForm({ deck, card, onDone }: Props) {
   const toast = useToast()
   const decks = useLiveQuery(() => db.decks.orderBy('createdAt').toArray(), []) ?? [deck]
+  const settings = useSettings()
+  const logs = useLiveQuery(() => (card ? db.logs.where('cardId').equals(card.id).toArray() : []), [card?.id])
+  const score = card && logs ? scoreCards(logs, settings.scoreWindow).get(card.id) : undefined
   const [deckId, setDeckId] = useState(card?.deckId ?? deck.id)
   const [front, setFront] = useState(card?.front ?? '')
   const [back, setBack] = useState(card?.back ?? '')
@@ -151,6 +156,12 @@ export function CardForm({ deck, card, onDone }: Props) {
       {card && (
         <p className="footnote" style={{ marginTop: 16 }}>
           {isNew(card) ? 'Aún no la has estudiado.' : `Próximo repaso: ${dueLabel(card.due).toLowerCase()} · ${card.reps} ${card.reps === 1 ? 'repaso' : 'repasos'}${card.lapses ? ` · ${card.lapses} ${card.lapses === 1 ? 'fallo' : 'fallos'}` : ''}`}
+          {score && (
+            <>
+              <br />
+              Puntuación: {score.pct} % ({score.hits} {score.hits === 1 ? 'acierto' : 'aciertos'} en {settings.scoreWindow > 0 && score.total === settings.scoreWindow ? `los últimos ${score.total} repasos` : score.total === 1 ? 'su único repaso' : `sus ${score.total} repasos`})
+            </>
+          )}
         </p>
       )}
 

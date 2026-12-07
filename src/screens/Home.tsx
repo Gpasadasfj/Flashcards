@@ -85,6 +85,11 @@ export default function Home() {
                 <p className="subtitle">
                   {totals.nextDue ? `Tu próximo repaso es ${nextReviewPhrase(totals.nextDue)}.` : 'Añade tarjetas a un mazo para empezar.'}
                 </p>
+                {cards.length > 0 && (
+                  <button className="btn tinted" style={{ marginTop: 14 }} onClick={() => navigate('/estudiar?extra=1')}>
+                    Seguir repasando
+                  </button>
+                )}
               </>
             )}
           </section>

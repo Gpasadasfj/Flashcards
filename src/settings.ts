@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
+import type { StudyOrder } from './queue'
 
 export type Theme = 'auto' | 'light' | 'dark'
 
@@ -18,6 +19,9 @@ export interface Settings {
   model: ModelId
   theme: Theme
   lastBackupAt: number | null
+  order: StudyOrder
+  /** Cuántos repasos recientes cuentan para la puntuación de cada tarjeta (0 = todos). */
+  scoreWindow: number
 }
 
 export const DEFAULT_SETTINGS: Settings = {
@@ -27,6 +31,8 @@ export const DEFAULT_SETTINGS: Settings = {
   model: 'claude-haiku-5-5',
   theme: 'auto',
   lastBackupAt: null,
+  order: 'spaced',
+  scoreWindow: 10,
 }
 
 export async function getSettings(): Promise<Settings> {

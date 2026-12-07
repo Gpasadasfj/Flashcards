@@ -53,17 +53,52 @@ export function interleave(reviews: Card[], fresh: Card[]): Card[] {
   return out
 }
 
+export type StudyOrder = 'spaced' | 'sequential' | 'random'
+
+function shuffle<T>(items: T[]): T[] {
+  const a = [...items]
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[a[i], a[j]] = [a[j], a[i]]
+  }
+  return a
+}
+
+/** Ordena las tarjetas de la cola: por el método (lo más urgente primero), por orden de creación o al azar. */
+function arrange(reviews: Card[], fresh: Card[], order: StudyOrder): Card[] {
+  if (order === 'random') return shuffle([...reviews, ...fresh])
+  if (order === 'sequential') return [...reviews, ...fresh].sort((a, b) => a.createdAt - b.createdAt)
+  return interleave([...reviews].sort((a, b) => a.due - b.due), [...fresh].sort((a, b) => a.createdAt - b.createdAt))
+}
+
 /**
- * Cola de estudio: primero lo que vence, mezclado con las nuevas permitidas hoy.
+ * Cola de estudio: lo que vence hoy y las nuevas permitidas.
  * `exclude` evita repetir en la misma tanda una tarjeta ya vista.
  */
-export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now()): Card[] {
-  const reviews = cards.filter((c) => !exclude.has(c.id) && isDue(c, now)).sort((a, b) => a.due - b.due)
+export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now(), order: StudyOrder = 'spaced'): Card[] {
+  const reviews = cards.filter((c) => !exclude.has(c.id) && isDue(c, now))
   const fresh = cards
     .filter((c) => !exclude.has(c.id) && isNew(c))
     .sort((a, b) => a.createdAt - b.createdAt)
     .slice(0, Math.max(0, newAvailable))
-  return interleave(reviews, fresh)
+  return arrange(reviews, fresh, order)
+}
+
+/**
+ * Repaso extra, cuando ya se ha terminado lo de hoy: primero lo que haya vencido (p. ej. una tarjeta
+ * fallada hace un rato), luego las que aún no tocaban y las nuevas sin límite diario.
+ * Se dejan para el final las que ya se han repasado hoy, para no repetir lo recién visto.
+ */
+export function buildExtraQueue(cards: Card[], now = Date.now(), order: StudyOrder = 'spaced'): Card[] {
+  const today = startOfToday(now)
+  const due = cards.filter((c) => !isNew(c) && isDue(c, now))
+  const dueIds = new Set(due.map((c) => c.id))
+  const rest = cards.filter((c) => !dueIds.has(c.id))
+  const seenToday = (c: Card) => (c.last_review ?? 0) >= today
+  const first = rest.filter((c) => !seenToday(c))
+  const later = rest.filter(seenToday)
+  const part = (list: Card[]) => arrange(list.filter((c) => !isNew(c)), list.filter(isNew), order)
+  return [...arrange(due, [], order), ...part(first), ...part(later)]
 }
 
 /** Días seguidos estudiando, contando hoy o, si hoy aún no, hasta ayer. */

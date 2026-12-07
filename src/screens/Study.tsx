@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Rating, type Grade } from 'ts-fsrs'
 import { db, type Card, type Deck } from '../db'
-import { buildQueue, getStreak, newStartedToday } from '../queue'
+import { buildExtraQueue, buildQueue, getStreak, newStartedToday } from '../queue'
 import { GRADES, previewDue, reviewCard } from '../scheduler'
-import { getSettings } from '../settings'
+import { getSettings, useSettings } from '../settings'
+import { scoreCards, scoreTone } from '../score'
 import { nextReviewPhrase, plural, shortInterval } from '../format'
 import { CardContent, plainPreview } from '../components/CardContent'
 import { CardForm } from '../components/CardForm'
@@ -23,6 +24,8 @@ const EMPTY_TALLY: Tally = { [Rating.Again]: 0, [Rating.Hard]: 0, [Rating.Good]:
 
 interface Summary {
   remaining: number
+  /** Si se puede seguir con un repaso extra (hay tarjetas que estudiar por adelantado). */
+  extraAvailable: boolean
   streak: number
   nextDue: number | null
 }
@@ -34,6 +37,9 @@ async function loadCards(deckId?: string): Promise<Card[]> {
 export default function Study() {
   const { deckId } = useParams()
   const navigate = useNavigate()
+  const [params, setParams] = useSearchParams()
+  // Repaso extra: seguir estudiando cuando ya no queda nada para hoy.
+  const extra = params.get('extra') === '1'
   const exit = useCallback(() => navigate(deckId ? `/mazo/${deckId}` : '/', { replace: true }), [navigate, deckId])
 
   const [decks, setDecks] = useState<Map<string, Deck>>(new Map())
@@ -51,7 +57,7 @@ export default function Study() {
 
   const startBatch = useCallback(async () => {
     const [settings, cards, started, allDecks] = await Promise.all([getSettings(), loadCards(deckId), newStartedToday(), db.decks.toArray()])
-    const queue = buildQueue(cards, Math.max(0, settings.newPerDay - started))
+    const queue = extra ? buildExtraQueue(cards, Date.now(), settings.order) : buildQueue(cards, Math.max(0, settings.newPerDay - started), undefined, Date.now(), settings.order)
     const size = settings.batchSize > 0 ? settings.batchSize : queue.length
     setDecks(new Map(allDecks.map((d) => [d.id, d])))
     setBatchSize(size)
@@ -63,13 +69,13 @@ export default function Study() {
     setStartedAt(Date.now())
     setSummary(null)
     if (queue.length === 0) await finish()
-  }, [deckId])
+  }, [deckId, extra])
 
   async function finish() {
     const [settings, cards, started, streak] = await Promise.all([getSettings(), loadCards(deckId), newStartedToday(), getStreak()])
-    const remaining = buildQueue(cards, Math.max(0, settings.newPerDay - started)).length
+    const remaining = (extra ? buildExtraQueue(cards) : buildQueue(cards, Math.max(0, settings.newPerDay - started))).length
     const future = cards.filter((c) => c.reps > 0).map((c) => c.due).sort((a, b) => a - b)
-    setSummary({ remaining, streak, nextDue: future.find((d) => d > Date.now()) ?? null })
+    setSummary({ remaining, extraAvailable: buildExtraQueue(cards).length > 0, streak, nextDue: future.find((d) => d > Date.now()) ?? null })
   }
 
   useEffect(() => {
@@ -79,6 +85,9 @@ export default function Study() {
   const card = batch && index < batch.length ? batch[index] : null
   // El chat de cada tarjeta se guarda: al volver a salir la tarjeta, sigue ahí.
   const chat = useLiveQuery(() => (card ? db.chats.get(card.id) : undefined), [card?.id])
+  const live = useSettings()
+  const cardLogs = useLiveQuery(() => (card ? db.logs.where('cardId').equals(card.id).toArray() : []), [card?.id])
+  const score = card && cardLogs ? scoreCards(cardLogs, live.scoreWindow).get(card.id) : undefined
 
   const rate = useCallback(
     async (grade: Grade) => {
@@ -117,7 +126,7 @@ export default function Study() {
 
   if (!card) {
     if (!summary) return <div className="screen" />
-    return <BatchDone batchLen={batch.length} tally={tally} again={again} startedAt={startedAt} summary={summary} batchSize={batchSize} onContinue={startBatch} onExit={exit} />
+    return <BatchDone batchLen={batch.length} tally={tally} again={again} startedAt={startedAt} summary={summary} batchSize={batchSize} extra={extra} onContinue={startBatch} onExtra={() => setParams({ extra: '1' }, { replace: true })} onExit={exit} />
   }
 
   const deck = decks.get(card.deckId)
@@ -133,7 +142,7 @@ export default function Study() {
         </button>
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 6 }}>
           <span className="tnum" style={{ fontSize: 15, fontWeight: 600 }}>
-            {index + 1} de {batch.length}
+            {extra ? 'Extra · ' : ''}{index + 1} de {batch.length}
           </span>
           <div className="progress" role="progressbar" aria-label="Progreso de la tanda" aria-valuemin={0} aria-valuemax={batch.length} aria-valuenow={index}>
             <div style={{ width: `${(index / batch.length) * 100}%` }} />
@@ -150,7 +159,12 @@ export default function Study() {
             <span style={{ width: 18, height: 18, borderRadius: '50%', background: deck.color, display: 'inline-flex', alignItems: 'center', justifyContent: 'center' }}>
               <DeckGlyph type={deck.type} size={11} />
             </span>
-            {deck.name}
+            <span style={{ flex: 1 }}>{deck.name}</span>
+            {score && (
+              <span className={`score ${scoreTone(score.pct)} tnum`} title={`${score.hits} de ${score.total} aciertos`}>
+                {score.pct} % aciertos
+              </span>
+            )}
           </span>
         )}
         <CardContent text={card.front} className="q" />
@@ -217,7 +231,7 @@ export default function Study() {
   )
 }
 
-function BatchDone({ batchLen, tally, again, startedAt, summary, batchSize, onContinue, onExit }: { batchLen: number; tally: Tally; again: string[]; startedAt: number; summary: Summary; batchSize: number; onContinue: () => void; onExit: () => void }) {
+function BatchDone({ batchLen, tally, again, startedAt, summary, batchSize, extra, onContinue, onExtra, onExit }: { batchLen: number; tally: Tally; again: string[]; startedAt: number; summary: Summary; batchSize: number; extra: boolean; onContinue: () => void; onExtra: () => void; onExit: () => void }) {
   const minutes = Math.max(1, Math.round((Date.now() - startedAt) / 60000))
   const finishedToday = summary.remaining === 0
   const nothingStudied = batchLen === 0
@@ -240,14 +254,14 @@ function BatchDone({ batchLen, tally, again, startedAt, summary, batchSize, onCo
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', textAlign: 'center', marginTop: 12 }}>
         <svg className="pop" width="64" height="64" viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="32" fill="#34C759" /><path d="M19 33.5l9 9L46 23" fill="none" stroke="#fff" strokeWidth="5" strokeLinecap="round" strokeLinejoin="round" /></svg>
         <h1 className="title2" style={{ marginTop: 16 }}>
-          {nothingStudied ? 'Nada pendiente' : finishedToday ? '¡Repaso de hoy terminado!' : 'Tanda completada'}
+          {nothingStudied ? (extra ? 'No hay tarjetas' : 'Nada pendiente') : finishedToday && !extra ? '¡Repaso de hoy terminado!' : 'Tanda completada'}
         </h1>
         <p className="subtitle" style={{ fontSize: 17, lineHeight: '22px', marginTop: 4 }}>
           {nothingStudied
             ? summary.nextDue
               ? `Tu próximo repaso es ${nextReviewPhrase(summary.nextDue)}.`
               : 'No hay tarjetas para estudiar ahora.'
-            : `${plural(batchLen, 'tarjeta', 'tarjetas')} en ${plural(minutes, 'minuto', 'minutos')}`}
+            : `${plural(batchLen, 'tarjeta', 'tarjetas')} en ${plural(minutes, 'minuto', 'minutos')}${extra ? ' · repaso extra' : ''}`}
         </p>
       </div>
 
@@ -284,20 +298,30 @@ function BatchDone({ batchLen, tally, again, startedAt, summary, batchSize, onCo
         <li>
           <div className="row" style={{ cursor: 'default', paddingRight: 16, color: 'var(--accent)' }}>
             <Cards />
-            <span style={{ flex: 1, color: 'var(--label)' }}>Quedan para hoy</span>
+            <span style={{ flex: 1, color: 'var(--label)' }}>{extra ? 'Quedan por adelantar' : 'Quedan para hoy'}</span>
             <span className="tnum" style={{ fontWeight: 600 }}>{plural(summary.remaining, 'tarjeta', 'tarjetas')}</span>
           </div>
         </li>
       </ul>
+      {finishedToday && !extra && summary.extraAvailable && (
+        <p className="footnote">Si quieres más, puedes adelantar tarjetas que aún no tocaban. El método lo tiene en cuenta: repasar antes de tiempo alarga menos el próximo intervalo.</p>
+      )}
 
       <div className="bottom-bar" style={{ background: 'var(--bg)', borderTop: 0 }}>
         <div className="inner">
           {finishedToday ? (
-            <button className="btn primary" onClick={onExit}>Volver al inicio</button>
+            !extra && summary.extraAvailable ? (
+              <>
+                <button className="btn primary" onClick={onExtra}>Seguir repasando</button>
+                <button className="btn ghost" onClick={onExit}>Volver al inicio</button>
+              </>
+            ) : (
+              <button className="btn primary" onClick={onExit}>Volver al inicio</button>
+            )
           ) : (
             <>
               <button className="btn primary" onClick={onContinue}>Seguir con {next} más</button>
-              <button className="btn ghost" onClick={onExit}>Terminar por hoy</button>
+              <button className="btn ghost" onClick={onExit}>{extra ? 'Terminar' : 'Terminar por hoy'}</button>
             </>
           )}
         </div>

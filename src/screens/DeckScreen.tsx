@@ -8,6 +8,7 @@ import { useSettings } from '../settings'
 import { dueLabel } from '../format'
 import { ChevronLeft, More, Plus, Search, Sparkles } from '../components/Icons'
 import { plainPreview } from '../components/CardContent'
+import { scoreCards, scoreTone } from '../score'
 import { ActionSheet } from '../components/ui'
 
 export default function DeckScreen() {
@@ -19,6 +20,8 @@ export default function DeckScreen() {
   const deck = useLiveQuery(async () => (await db.decks.get(deckId)) ?? null, [deckId])
   const cards = useLiveQuery(() => db.cards.where('deckId').equals(deckId).toArray(), [deckId])
   const startedToday = useLiveQuery(() => newStartedToday(), [cards]) ?? 0
+  const logs = useLiveQuery(() => db.logs.where('deckId').equals(deckId).toArray(), [deckId, cards])
+  const scores = useMemo(() => scoreCards(logs ?? [], settings.scoreWindow), [logs, settings.scoreWindow])
 
   const now = Date.now()
   const sorted = useMemo(() => {
@@ -73,9 +76,15 @@ export default function DeckScreen() {
         <div><dd>{counts.total}</dd><dt>Total</dt></div>
       </dl>
 
-      <button className="btn primary" style={{ marginTop: 12 }} disabled={pending === 0} onClick={() => navigate(`/estudiar/${deckId}`)}>
-        {pending === 0 ? 'Nada pendiente hoy' : pending === 1 ? 'Estudiar 1 tarjeta' : `Estudiar ${pending} tarjetas`}
-      </button>
+      {pending === 0 && cards.length > 0 ? (
+        <button className="btn tinted" style={{ marginTop: 12 }} onClick={() => navigate(`/estudiar/${deckId}?extra=1`)}>
+          Al día · Seguir repasando
+        </button>
+      ) : (
+        <button className="btn primary" style={{ marginTop: 12 }} disabled={pending === 0} onClick={() => navigate(`/estudiar/${deckId}`)}>
+          {pending === 0 ? 'Nada pendiente hoy' : pending === 1 ? 'Estudiar 1 tarjeta' : `Estudiar ${pending} tarjetas`}
+        </button>
+      )}
 
       <div style={{ marginTop: 10, display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 10 }}>
         <Link className="btn plain" to={`/mazo/${deckId}/tarjeta/nueva`} style={{ fontSize: 16, gap: 7 }}>
@@ -103,6 +112,7 @@ export default function DeckScreen() {
               {visible.map((c) => {
                 const due = isDue(c, now)
                 const fresh = isNew(c)
+                const score = scores.get(c.id)
                 return (
                   <li key={c.id}>
                     <Link className="row" to={`/mazo/${deckId}/tarjeta/${c.id}`} style={{ paddingRight: 16 }}>
@@ -110,8 +120,15 @@ export default function DeckScreen() {
                         <span className="row-title ellipsis">{plainPreview(c.front)}</span>
                         <span className="row-sub15 ellipsis">{plainPreview(c.back)}</span>
                       </span>
-                      <span style={{ fontSize: 15, fontWeight: due || fresh ? 600 : 400, color: due ? 'var(--accent)' : fresh ? 'var(--orange-text)' : 'var(--label-2)', whiteSpace: 'nowrap' }}>
-                        {fresh ? 'Nueva' : due ? 'Hoy' : dueLabel(c.due, now)}
+                      <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
+                        <span style={{ fontSize: 15, fontWeight: due || fresh ? 600 : 400, color: due ? 'var(--accent)' : fresh ? 'var(--orange-text)' : 'var(--label-2)', whiteSpace: 'nowrap' }}>
+                          {fresh ? 'Nueva' : due ? 'Hoy' : dueLabel(c.due, now)}
+                        </span>
+                        {score && (
+                          <span className={`score ${scoreTone(score.pct)} tnum`} aria-label={`${score.pct} % de aciertos en los últimos ${score.total} repasos`}>
+                            {score.pct} %
+                          </span>
+                        )}
                       </span>
                     </Link>
                   </li>

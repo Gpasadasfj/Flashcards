@@ -92,3 +92,43 @@ describe('racha y textos', () => {
     expect(dueLabel(NOW - DAY, NOW)).toBe('Hoy')
   })
 })
+
+describe('orden y repaso extra', () => {
+  it('ordena en orden de creación o al azar sin perder tarjetas', async () => {
+    const { buildQueue } = await import('./queue')
+    const { makeCard } = await import('./scheduler')
+    const now = Date.now()
+    const cards = [0, 1, 2, 3, 4].map((i) => ({ ...makeCard('d', `f${i}`, 'b', now - 1000 * (5 - i)) }))
+    const seq = buildQueue(cards, 10, undefined, now, 'sequential').map((c) => c.front)
+    expect(seq).toEqual(['f0', 'f1', 'f2', 'f3', 'f4'])
+    const rnd = buildQueue(cards, 10, undefined, now, 'random').map((c) => c.front)
+    expect([...rnd].sort()).toEqual(seq)
+  })
+
+  it('el repaso extra incluye tarjetas que aún no tocaban y deja al final las vistas hoy', async () => {
+    const { buildExtraQueue } = await import('./queue')
+    const { makeCard } = await import('./scheduler')
+    const { State } = await import('ts-fsrs')
+    const now = Date.now()
+    const base = makeCard('d', 'x', 'y', now)
+    const future = { ...base, id: 'future', state: State.Review, due: now + 5 * 86_400_000, last_review: now - 10 * 86_400_000 }
+    const seen = { ...base, id: 'seen', state: State.Review, due: now + 3 * 86_400_000, last_review: now }
+    const fresh = { ...base, id: 'new' }
+    const q = buildExtraQueue([seen, future, fresh], now).map((c) => c.id)
+    expect(q).toHaveLength(3)
+    expect(q[q.length - 1]).toBe('seen')
+  })
+})
+
+describe('puntuación', () => {
+  it('calcula el porcentaje de aciertos en los últimos repasos', async () => {
+    const { scoreCards } = await import('./score')
+    const { Rating, State } = await import('ts-fsrs')
+    const log = (rating: number, review: number) => ({ cardId: 'c', deckId: 'd', rating, state: State.Review, review, scheduled_days: 1 })
+    // Del más antiguo al más reciente: fallo, fallo, bien, bien, fácil.
+    const logs = [log(Rating.Again, 1), log(Rating.Again, 2), log(Rating.Good, 3), log(Rating.Good, 4), log(Rating.Easy, 5)]
+    expect(scoreCards(logs, 0).get('c')).toEqual({ pct: 60, hits: 3, total: 5 })
+    expect(scoreCards(logs, 3).get('c')).toEqual({ pct: 100, hits: 3, total: 3 })
+    expect(scoreCards(logs, 4).get('c')?.pct).toBe(75)
+  })
+})
