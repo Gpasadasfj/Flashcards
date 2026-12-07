@@ -29,7 +29,8 @@ Short sessions on a phone, often one-handed, sometimes without connectivity. Bul
 ## Capabilities and Constraints
 
 - Decks: create, rename, delete.
-- Cards: front/back text (images later).
+- Deck types: Vocabulary (term → translation), Question & answer, and Programming. Programming cards hold code: code blocks render in a monospace font with syntax highlighting, and AI generation for this type produces code questions (what does this print, fix the bug, complete the snippet, explain a concept).
+- Cards: front/back text, with code blocks (images later).
 - Study session: reveal answer, rate Again / Hard / Good / Easy. Reviews run in batches of a user-chosen size (setting "cards per batch", e.g. 5, 10, 20 or all). After each batch the user sees a short summary and chooses to continue with the next batch or stop for now.
 - Home: due counts per deck, daily streak.
 - Settings: cards per batch, daily new-card limit, theme, export/import, Claude API key and model.
