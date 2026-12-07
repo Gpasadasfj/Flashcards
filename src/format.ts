@@ -68,3 +68,13 @@ export function relativeDays(t: number, now = Date.now()): string {
   if (d === 1) return 'ayer'
   return `hace ${d} días`
 }
+
+/** Normaliza un anverso para detectar duplicados. */
+export function normalizeFront(s: string): string {
+  return s
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^\p{L}\p{N}]+/gu, ' ')
+    .trim()
+}

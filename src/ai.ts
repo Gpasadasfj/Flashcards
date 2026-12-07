@@ -1,0 +1,123 @@
+import Anthropic from '@anthropic-ai/sdk'
+import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema'
+import type { DeckType } from './db'
+import type { ModelId } from './settings'
+
+export interface GeneratedCard {
+  front: string
+  back: string
+}
+
+export interface GenerateOptions {
+  apiKey: string
+  model: ModelId
+  text: string
+  type: DeckType
+  /** null = que Claude decida cuántas. */
+  count: number | null
+  hint: string
+  deckName: string
+  existingFronts: string[]
+}
+
+const SCHEMA = {
+  type: 'object',
+  properties: {
+    cards: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          front: { type: 'string' },
+          back: { type: 'string' },
+        },
+        required: ['front', 'back'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['cards'],
+  additionalProperties: false,
+} as const
+
+const TYPE_RULES: Record<DeckType, string> = {
+  vocab:
+    'Son tarjetas de vocabulario. En el anverso va la palabra o expresión en el idioma que se estudia (con «to» delante si es un verbo inglés). ' +
+    'En el reverso, la traducción al español (varias acepciones separadas por comas si hace falta) y, en una línea aparte, una frase de ejemplo corta en el idioma original. ' +
+    'Elige las palabras y expresiones más útiles o difíciles del texto, no las básicas.',
+  qa:
+    'Son tarjetas de pregunta y respuesta para estudiar. Cada anverso es una pregunta concreta que se pueda responder de memoria; ' +
+    'cada reverso, una respuesta breve y precisa (una o dos frases). Una sola idea por tarjeta. Cubre los conceptos, definiciones, fechas y relaciones importantes del texto.',
+  code:
+    'Son tarjetas de programación. Mezcla tipos: «¿Qué muestra este código?», «¿Dónde está el error?», «Completa el código» y preguntas de concepto. ' +
+    'Pon el código en bloques Markdown con triple acento grave y el lenguaje (```js … ```), cortos (como mucho 12 líneas). ' +
+    'En el reverso, la respuesta exacta (el resultado o el código corregido en un bloque) y una explicación de una o dos frases. Usa `código en línea` para nombres de funciones o variables.',
+}
+
+function buildPrompt(o: GenerateOptions): { system: string; user: string } {
+  const count = o.count ? `Crea exactamente ${o.count} tarjetas.` : 'Decide tú cuántas tarjetas crear según la cantidad de información útil: entre 5 y 30.'
+  const existing = o.existingFronts.length
+    ? `\n\nEl mazo ya tiene estas tarjetas; no las repitas:\n${o.existingFronts.slice(0, 200).map((f) => `- ${f.slice(0, 120)}`).join('\n')}`
+    : ''
+  const system =
+    'Creas flashcards para una app de repetición espaciada. Escribe en español salvo el contenido que deba ir en otro idioma (palabras que se estudian, código). ' +
+    'Las tarjetas deben poder estudiarse por separado, sin depender del texto original. No inventes datos que no estén en el texto o que no sean conocimiento establecido.\n\n' +
+    TYPE_RULES[o.type]
+  const user =
+    `Mazo: «${o.deckName}».\n${count}${o.hint.trim() ? `\nIndicaciones del usuario: ${o.hint.trim()}` : ''}${existing}\n\n` +
+    `Este es el texto del que debes sacar las tarjetas:\n<texto>\n${o.text}\n</texto>`
+  return { system, user }
+}
+
+function client(apiKey: string) {
+  // La clave es del propio usuario y solo vive en su dispositivo: la app no tiene servidor.
+  return new Anthropic({ apiKey, dangerouslyAllowBrowser: true, maxRetries: 2 })
+}
+
+export async function generateCards(o: GenerateOptions): Promise<GeneratedCard[]> {
+  const { system, user } = buildPrompt(o)
+  const base = {
+    model: o.model,
+    max_tokens: 16000,
+    system,
+    messages: [{ role: 'user' as const, content: user }],
+    output_config: { format: jsonSchemaOutputFormat(SCHEMA) },
+  }
+  try {
+    const c = client(o.apiKey)
+    // Opus y Sonnet admiten reintentar en otro modelo si rechazan la petición; Haiku no.
+    const res =
+      o.model === 'claude-haiku-5-5'
+        ? await c.messages.parse(base)
+        : await c.beta.messages.parse({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    if (res.stop_reason === 'refusal') throw new Error('Claude no ha querido generar tarjetas con este texto. Prueba con otro texto.')
+    if (res.stop_reason === 'max_tokens') throw new Error('El texto es demasiado largo para generarlo de una vez. Prueba con un trozo más corto.')
+    const cards = res.parsed_output?.cards
+    if (!cards) throw new Error('La respuesta de Claude no tenía el formato esperado. Vuelve a intentarlo.')
+    return cards.map((c) => ({ front: c.front.trim(), back: c.back.trim() })).filter((c) => c.front && c.back)
+  } catch (e) {
+    throw friendlyError(e)
+  }
+}
+
+/** Comprueba la clave sin gastar crédito (consulta la información del modelo). */
+export async function testApiKey(apiKey: string, model: ModelId): Promise<void> {
+  try {
+    await client(apiKey).models.retrieve(model)
+  } catch (e) {
+    throw friendlyError(e)
+  }
+}
+
+function friendlyError(e: unknown): Error {
+  if (e instanceof Anthropic.AuthenticationError) return new Error('La clave no es válida. Revísala en Ajustes → Clave de Claude.')
+  if (e instanceof Anthropic.PermissionDeniedError) return new Error('Tu clave no tiene permiso para usar este modelo.')
+  if (e instanceof Anthropic.RateLimitError) return new Error('Demasiadas peticiones seguidas. Espera un minuto y vuelve a intentarlo.')
+  if (e instanceof Anthropic.APIConnectionError) return new Error('No hay conexión a internet. La generación con IA necesita conexión.')
+  if (e instanceof Anthropic.APIError) {
+    if (/credit balance/i.test(e.message)) return new Error('No te queda crédito en la API. Recarga en platform.claude.com.')
+    if (e.status === 529 || (e.status ?? 0) >= 500) return new Error('El servicio de Claude está saturado ahora mismo. Inténtalo en unos minutos.')
+    return new Error(`Error de la API de Claude: ${e.message}`)
+  }
+  return e instanceof Error ? e : new Error('Error desconocido')
+}
