@@ -1,0 +1,44 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+## Stack
+
+React + Vite + TypeScript, installable PWA (vite-plugin-pwa), Dexie.js over IndexedDB, FSRS scheduling. No backend. Static hosting.
+
+## Users
+
+One person (the owner) studying a mix of subjects (languages, coursework, general topics). Studies on an iPhone, mostly in Chrome, using the app installed to the home screen. Creates cards both on the iPhone (one at a time) and on a PC (in bulk, then imported).
+
+## Product Purpose
+
+A personal flashcard app with spaced repetition (FSRS) that tells the user exactly what to review today and makes daily review fast. Success: the user opens it daily, clears due cards in a few minutes, and retains what they study.
+
+## Positioning
+
+Personal, private and offline: no account, no ads, no sync service; the user's data lives on their own device. Simpler than Anki, with a modern scheduler.
+
+## Operating Context
+
+Short sessions on a phone, often one-handed, sometimes without connectivity. Bulk card authoring on a desktop browser. Manual backup via JSON export/import.
+
+## Capabilities and Constraints
+
+- Decks: create, rename, delete.
+- Cards: front/back text (images later).
+- Study session: reveal answer, rate Again / Hard / Good / Easy.
+- Home: due counts per deck, daily streak.
+- Settings: daily new-card limit, theme, export/import.
+- Offline-first; all data on device; data is per-browser/per-installed-app.
+- Not for sale; personal use only.
+
+## Product Principles
+
+1. Today's reviews first: the app always answers "what do I study now?".
+2. Fast thumb-driven review: one hand, big targets, no friction.
+3. The user owns the data: offline, local, exportable.
+4. Calm, not gamified noise.
