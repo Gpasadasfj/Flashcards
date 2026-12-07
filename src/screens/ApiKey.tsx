@@ -11,7 +11,9 @@ export default function ApiKeyScreen() {
   const [checking, setChecking] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
-  useEffect(() => setKey(s.apiKey), [s.apiKey])
+  useEffect(() => {
+    setKey(s.apiKey)
+  }, [s.apiKey])
 
   async function save() {
     const k = key.trim()

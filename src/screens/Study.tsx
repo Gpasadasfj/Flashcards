@@ -8,7 +8,9 @@ import { getSettings } from '../settings'
 import { nextReviewPhrase, plural, shortInterval } from '../format'
 import { CardContent, plainPreview } from '../components/CardContent'
 import { CardForm } from '../components/CardForm'
-import { Cards, Close, DeckGlyph, Flame, Pencil } from '../components/Icons'
+import { CardChat } from '../components/CardChat'
+import type { ChatHistory } from '../ai'
+import { Cards, ChatBubble, Close, DeckGlyph, Flame, Pencil } from '../components/Icons'
 
 type Tally = Record<Grade, number>
 const EMPTY_TALLY: Tally = { [Rating.Again]: 0, [Rating.Hard]: 0, [Rating.Good]: 0, [Rating.Easy]: 0 } as Tally
@@ -38,6 +40,9 @@ export default function Study() {
   const [startedAt, setStartedAt] = useState(Date.now())
   const [summary, setSummary] = useState<Summary | null>(null)
   const [editing, setEditing] = useState(false)
+  const [chatOpen, setChatOpen] = useState(false)
+  // La conversación es de cada tarjeta: se vacía al pasar a la siguiente.
+  const [chat, setChat] = useState<{ cardId: string; history: ChatHistory } | null>(null)
   const [busy, setBusy] = useState(false)
 
   const startBatch = useCallback(async () => {
@@ -90,7 +95,7 @@ export default function Study() {
   // Teclado (útil en el ordenador): espacio para mostrar, 1–4 para valorar.
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (editing || !card || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (editing || chatOpen || !card || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
       if (!revealed && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault()
         setRevealed(true)
@@ -100,7 +105,7 @@ export default function Study() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [card, revealed, rate, editing])
+  }, [card, revealed, rate, editing, chatOpen])
 
   if (!batch) return <div className="screen" />
 
@@ -165,6 +170,24 @@ export default function Study() {
           </div>
         )}
       </div>
+
+      {deck && (
+        <button className="fab" aria-label="Preguntar a Claude sobre esta tarjeta" onClick={() => setChatOpen(true)}>
+          <ChatBubble />
+          {chat?.cardId === card.id && chat.history.length > 0 && <span className="dot-badge" />}
+        </button>
+      )}
+
+      {chatOpen && deck && (
+        <CardChat
+          card={card}
+          deck={deck}
+          revealed={revealed}
+          history={chat?.cardId === card.id ? chat.history : []}
+          onHistory={(history) => setChat({ cardId: card.id, history })}
+          onClose={() => setChatOpen(false)}
+        />
+      )}
 
       {editing && deck && (
         <div className="modal">

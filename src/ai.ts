@@ -121,3 +121,68 @@ function friendlyError(e: unknown): Error {
   }
   return e instanceof Error ? e : new Error('Error desconocido')
 }
+
+export interface CardContext {
+  deckName: string
+  type: DeckType
+  front: string
+  back: string
+  /** Si el usuario aún no ha visto la respuesta, Claude no debe destriparla. */
+  revealed: boolean
+}
+
+export type ChatHistory = Anthropic.MessageParam[]
+
+function chatSystem(c: CardContext): string {
+  const spoiler = c.revealed
+    ? ''
+    : '\n\nIMPORTANTE: el usuario todavía no ha visto la respuesta de la tarjeta. No la reveles ni la parafrasees; ayuda con pistas, preguntas guía o contexto. Solo dásela si te la pide expresamente.'
+  return (
+    'Eres un tutor dentro de una app de flashcards. El usuario está repasando la tarjeta de abajo y te hace preguntas sobre ella. ' +
+    'Responde en español, de forma breve y clara (normalmente 2-6 frases), como en un chat de móvil. ' +
+    'No uses Markdown (ni negritas, ni títulos, ni listas con asteriscos); para código usa bloques con triple acento grave y `código en línea`. ' +
+    'Si la tarjeta tiene un error, dilo.' +
+    spoiler +
+    `\n\n<tarjeta mazo="${c.deckName}" tipo="${c.type}">\n<anverso>\n${c.front}\n</anverso>\n<reverso>\n${c.back}\n</reverso>\n</tarjeta>`
+  )
+}
+
+/**
+ * Envía la conversación y va llamando a onText con el texto acumulado.
+ * Devuelve el historial con la respuesta de Claude añadida tal cual (para la siguiente pregunta).
+ */
+export async function chatAboutCard(
+  o: { apiKey: string; model: ModelId; card: CardContext; history: ChatHistory; signal?: AbortSignal },
+  onText: (text: string) => void,
+): Promise<ChatHistory> {
+  const base = {
+    model: o.model,
+    max_tokens: 4000,
+    system: chatSystem(o.card),
+    messages: o.history,
+    // Para un chat corto basta con poco razonamiento: responde antes y gasta menos.
+    output_config: { effort: 'low' as const },
+  }
+  try {
+    const c = client(o.apiKey)
+    const stream =
+      o.model === 'claude-haiku-5-5'
+        ? c.messages.stream(base, { signal: o.signal })
+        : c.beta.messages.stream(
+            { ...base, messages: base.messages as Anthropic.Beta.BetaMessageParam[], betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' },
+            { signal: o.signal },
+          )
+    let text = ''
+    for await (const ev of stream) {
+      if (ev.type === 'content_block_delta' && ev.delta.type === 'text_delta') {
+        text += ev.delta.text
+        onText(text)
+      }
+    }
+    const msg = await stream.finalMessage()
+    if (msg.stop_reason === 'refusal') throw new Error('Claude no ha querido responder a esto. Prueba a preguntarlo de otra forma.')
+    return [...o.history, { role: 'assistant', content: msg.content as Anthropic.ContentBlockParam[] }]
+  } catch (e) {
+    throw friendlyError(e)
+  }
+}
