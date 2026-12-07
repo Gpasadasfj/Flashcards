@@ -15,7 +15,19 @@
     <title>Flashcards</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><p id="boot" style="font-family:-apple-system,system-ui,sans-serif;color:#888;text-align:center;padding-top:40vh">Cargando…</p></div>
+    <noscript>Activa JavaScript para usar Flashcards.</noscript>
+    <script>
+      // Si la app no llega a arrancar, enseña el motivo en vez de una pantalla en blanco.
+      window.addEventListener('error', function (e) {
+        var b = document.getElementById('boot')
+        if (b) b.textContent = 'Error al arrancar: ' + (e.message || e)
+      })
+      setTimeout(function () {
+        var b = document.getElementById('boot')
+        if (b) b.textContent = 'La app no ha arrancado. Cierra la pestaña, vuelve a abrir la página y, si sigue igual, haz una captura.'
+      }, 10000)
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -6,6 +6,8 @@ import { VitePWA } from 'vite-plugin-pwa'
 // Rutas relativas para que funcione en cualquier hosting (también en subcarpetas).
 export default defineConfig({
   base: './',
+  // Compatibilidad con versiones de iOS algo antiguas.
+  build: { target: ['es2020', 'safari14', 'chrome90'] },
   plugins: [
     react(),
     VitePWA({
