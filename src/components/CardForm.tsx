@@ -103,7 +103,7 @@ export function CardForm({ deck, card, onDone }: Props) {
         <span style={{ flex: 'none' }}>Mazo</span>
         <span className="row-value" style={{ flex: 1, textAlign: 'right' }}>{target.name}</span>
         <ChevronRight />
-        <select aria-label="Mazo" value={deckId} onChange={(e) => setDeckId(e.target.value)} style={{ position: 'absolute', inset: 0, opacity: 0, width: '100%' }}>
+        <select aria-label="Mazo" value={deckId} onChange={(e) => setDeckId(e.target.value)} className="select-overlay">
           {decks.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
           ))}

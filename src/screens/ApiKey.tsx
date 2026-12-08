@@ -67,7 +67,7 @@ export default function ApiKeyScreen() {
           autoCapitalize="off"
           autoCorrect="off"
           spellCheck={false}
-          style={{ fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: 15 }}
+          style={{ fontFamily: "ui-monospace, 'SF Mono', Menlo, monospace", fontSize: 16 }}
         />
       </div>
       {error && <div className="error-box" role="alert">{error}</div>}

@@ -76,7 +76,7 @@ export default function SettingsScreen() {
           <span style={{ flex: 1 }}>Tarjetas nuevas al día</span>
           <span className="row-value tnum">{s.newPerDay}</span>
           <ChevronRight />
-          <select aria-label="Tarjetas nuevas al día" value={s.newPerDay} onChange={(e) => setSetting('newPerDay', Number(e.target.value))} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+          <select aria-label="Tarjetas nuevas al día" value={s.newPerDay} onChange={(e) => setSetting('newPerDay', Number(e.target.value))} className="select-overlay">
             {NEW_PER_DAY.map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
@@ -86,7 +86,7 @@ export default function SettingsScreen() {
           <span style={{ flex: 1 }}>Puntuación</span>
           <span className="row-value">{SCORE_WINDOWS.find((w) => w.value === s.scoreWindow)?.label}</span>
           <ChevronRight />
-          <select aria-label="Repasos que cuentan para la puntuación" value={s.scoreWindow} onChange={(e) => setSetting('scoreWindow', Number(e.target.value))} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+          <select aria-label="Repasos que cuentan para la puntuación" value={s.scoreWindow} onChange={(e) => setSetting('scoreWindow', Number(e.target.value))} className="select-overlay">
             {SCORE_WINDOWS.map((w) => (
               <option key={w.value} value={w.value}>{w.label}</option>
             ))}
@@ -115,7 +115,7 @@ export default function SettingsScreen() {
           <span style={{ flex: 1 }}>Modelo</span>
           <span className="row-value">{model.label}</span>
           <ChevronRight />
-          <select aria-label="Modelo" value={s.model} onChange={(e) => setSetting('model', e.target.value as ModelId)} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+          <select aria-label="Modelo" value={s.model} onChange={(e) => setSetting('model', e.target.value as ModelId)} className="select-overlay">
             {MODELS.map((m) => (
               <option key={m.id} value={m.id}>{m.label} — {m.hint}</option>
             ))}
@@ -129,7 +129,7 @@ export default function SettingsScreen() {
         <span style={{ flex: 1 }}>Tema</span>
         <span className="row-value">{THEMES.find((t) => t.value === s.theme)?.label}</span>
         <ChevronRight />
-        <select aria-label="Tema" value={s.theme} onChange={(e) => setSetting('theme', e.target.value as Theme)} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+        <select aria-label="Tema" value={s.theme} onChange={(e) => setSetting('theme', e.target.value as Theme)} className="select-overlay">
           {THEMES.map((t) => (
             <option key={t.value} value={t.value}>{t.label}</option>
           ))}

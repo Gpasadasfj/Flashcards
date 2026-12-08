@@ -67,7 +67,15 @@ function shuffle<T>(items: T[]): T[] {
 }
 
 /** Ordena las tarjetas de la cola: por el método (lo más urgente primero), por orden de creación o al azar. */
-function arrange(reviews: Card[], fresh: Card[], order: StudyOrder): Card[] {
+/** Porcentaje de aciertos de cada tarjeta (para ordenar por peor puntuación). */
+export type Scores = Map<string, number>
+
+function arrange(reviews: Card[], fresh: Card[], order: StudyOrder, scores: Scores = new Map()): Card[] {
+  if (order === 'weakest') {
+    // Sin historial cuenta como 0 %: una tarjeta repasada siempre tiene puntuación.
+    const pct = (c: Card) => scores.get(c.id) ?? 0
+    return [...[...reviews].sort((a, b) => pct(a) - pct(b) || a.due - b.due), ...[...fresh].sort((a, b) => a.createdAt - b.createdAt)]
+  }
   if (order === 'random') return shuffle([...reviews, ...fresh])
   if (order === 'sequential') return [...reviews, ...fresh].sort((a, b) => a.createdAt - b.createdAt)
   return interleave([...reviews].sort((a, b) => a.due - b.due), [...fresh].sort((a, b) => a.createdAt - b.createdAt))
@@ -77,16 +85,17 @@ function arrange(reviews: Card[], fresh: Card[], order: StudyOrder): Card[] {
  * Ordena respetando el orden de cada mazo. Si todos los mazos usan el mismo, se ordena todo junto;
  * si no, se ordena cada mazo por separado y se van alternando sus tarjetas.
  */
-function arrangeByDeck(reviews: Card[], fresh: Card[], order: OrderOf): Card[] {
-  if (typeof order === 'string') return arrange(reviews, fresh, order)
+function arrangeByDeck(reviews: Card[], fresh: Card[], order: OrderOf, scores?: Scores): Card[] {
+  if (typeof order === 'string') return arrange(reviews, fresh, order, scores)
   const deckIds = [...new Set([...reviews, ...fresh].map((c) => c.deckId))]
   const orders = new Set(deckIds.map(order))
-  if (orders.size <= 1) return arrange(reviews, fresh, [...orders][0] ?? 'spaced')
+  if (orders.size <= 1) return arrange(reviews, fresh, [...orders][0] ?? 'spaced', scores)
   const lists = deckIds.map((id) =>
     arrange(
       reviews.filter((c) => c.deckId === id),
       fresh.filter((c) => c.deckId === id),
       order(id),
+      scores,
     ),
   )
   const out: Card[] = []
@@ -100,13 +109,13 @@ function arrangeByDeck(reviews: Card[], fresh: Card[], order: OrderOf): Card[] {
  * Cola de estudio: lo que vence hoy y las nuevas permitidas.
  * `exclude` evita repetir en la misma tanda una tarjeta ya vista.
  */
-export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now(), order: OrderOf = 'spaced'): Card[] {
+export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now(), order: OrderOf = 'spaced', scores?: Scores): Card[] {
   const reviews = cards.filter((c) => !exclude.has(c.id) && isDue(c, now))
   const fresh = cards
     .filter((c) => !exclude.has(c.id) && isNew(c))
     .sort((a, b) => a.createdAt - b.createdAt)
     .slice(0, Math.max(0, newAvailable))
-  return arrangeByDeck(reviews, fresh, order)
+  return arrangeByDeck(reviews, fresh, order, scores)
 }
 
 /**
@@ -114,7 +123,7 @@ export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<str
  * fallada hace un rato), luego las que aún no tocaban y las nuevas sin límite diario.
  * Se dejan para el final las que ya se han repasado hoy, para no repetir lo recién visto.
  */
-export function buildExtraQueue(cards: Card[], now = Date.now(), order: OrderOf = 'spaced'): Card[] {
+export function buildExtraQueue(cards: Card[], now = Date.now(), order: OrderOf = 'spaced', scores?: Scores): Card[] {
   const today = startOfToday(now)
   const due = cards.filter((c) => !isNew(c) && isDue(c, now))
   const dueIds = new Set(due.map((c) => c.id))
@@ -122,8 +131,8 @@ export function buildExtraQueue(cards: Card[], now = Date.now(), order: OrderOf 
   const seenToday = (c: Card) => (c.last_review ?? 0) >= today
   const first = rest.filter((c) => !seenToday(c))
   const later = rest.filter(seenToday)
-  const part = (list: Card[]) => arrangeByDeck(list.filter((c) => !isNew(c)), list.filter(isNew), order)
-  return [...arrangeByDeck(due, [], order), ...part(first), ...part(later)]
+  const part = (list: Card[]) => arrangeByDeck(list.filter((c) => !isNew(c)), list.filter(isNew), order, scores)
+  return [...arrangeByDeck(due, [], order, scores), ...part(first), ...part(later)]
 }
 
 /** Días seguidos estudiando, contando hoy o, si hoy aún no, hasta ayer. */

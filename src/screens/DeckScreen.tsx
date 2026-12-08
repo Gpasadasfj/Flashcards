@@ -113,10 +113,10 @@ export default function DeckScreen() {
             {overall && <span className={`score big ${scoreTone(overall.pct)} tnum`}>{overall.pct} %</span>}
           </div>
           <label className="row row-sep">
-            <span style={{ flex: 1 }}>Orden al estudiar</span>
+            <span style={{ flex: 1 }}>Orden</span>
             <span className="row-value">{STUDY_ORDERS.find((o) => o.id === order)?.label}</span>
             <ChevronRight />
-            <select aria-label="Orden de las tarjetas al estudiar" value={order} onChange={(e) => db.decks.update(deckId, { order: e.target.value as StudyOrder })} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+            <select aria-label="Orden de las tarjetas al estudiar" value={order} onChange={(e) => db.decks.update(deckId, { order: e.target.value as StudyOrder })} className="select-overlay">
               {STUDY_ORDERS.map((o) => (
                 <option key={o.id} value={o.id}>{o.label}</option>
               ))}

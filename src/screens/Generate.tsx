@@ -197,7 +197,7 @@ export default function Generate() {
             setTargetId(e.target.value)
             setType(null)
           }}
-          style={{ position: 'absolute', inset: 0, opacity: 0 }}
+          className="select-overlay"
         >
           {decks.map((d) => (
             <option key={d.id} value={d.id}>{d.name}</option>
@@ -235,7 +235,7 @@ export default function Generate() {
           <span style={{ flex: 'none' }}>Tipo</span>
           <span className="row-value" style={{ flex: 1, textAlign: 'right' }}>{DECK_TYPES.find((t) => t.id === cardType)?.label}</span>
           <ChevronRight />
-          <select aria-label="Tipo de tarjeta" value={cardType} onChange={(e) => setType(e.target.value as DeckType)} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+          <select aria-label="Tipo de tarjeta" value={cardType} onChange={(e) => setType(e.target.value as DeckType)} className="select-overlay">
             {DECK_TYPES.map((t) => (
               <option key={t.id} value={t.id}>{t.label}</option>
             ))}

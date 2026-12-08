@@ -155,3 +155,15 @@ describe('orden por mazo y puntuación del mazo', () => {
     expect(deckScore(scores, ['z'])).toBeNull()
   })
 })
+
+describe('peor puntuación primero', () => {
+  it('saca antes las que más se fallan y deja las nuevas al final', async () => {
+    const { buildExtraQueue } = await import('./queue')
+    const now = Date.now()
+    const base = makeCard('d', 'x', 'y', now)
+    const rev = (id: string) => ({ ...base, id, state: State.Review, due: now + 5 * 86_400_000, last_review: now - 9 * 86_400_000 })
+    const cards = [rev('bien'), rev('mal'), rev('regular'), { ...base, id: 'nueva' }]
+    const scores = new Map([['bien', 100], ['mal', 20], ['regular', 60]])
+    expect(buildExtraQueue(cards, now, 'weakest', scores).map((c) => c.id)).toEqual(['mal', 'regular', 'bien', 'nueva'])
+  })
+})

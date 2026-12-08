@@ -59,7 +59,11 @@ export default function Study() {
     const [settings, cards, started, allDecks] = await Promise.all([getSettings(), loadCards(deckId), newStartedToday(), db.decks.toArray()])
     const deckMap = new Map(allDecks.map((d) => [d.id, d]))
     const orderOf = (id: string) => deckMap.get(id)?.order ?? settings.order
-    const queue = extra ? buildExtraQueue(cards, Date.now(), orderOf) : buildQueue(cards, Math.max(0, settings.newPerDay - started), undefined, Date.now(), orderOf)
+    const logs = await db.logs.where('cardId').anyOf(cards.map((c) => c.id)).toArray()
+    const scores = new Map([...scoreCards(logs, settings.scoreWindow)].map(([id, s]) => [id, s.pct]))
+    const queue = extra
+      ? buildExtraQueue(cards, Date.now(), orderOf, scores)
+      : buildQueue(cards, Math.max(0, settings.newPerDay - started), undefined, Date.now(), orderOf, scores)
     const size = settings.batchSize > 0 ? settings.batchSize : queue.length
     setDecks(deckMap)
     setBatchSize(size)

@@ -12,10 +12,11 @@ export const DECK_TYPES: { id: DeckType; label: string; hint: string }[] = [
 export const DECK_COLORS = ['#5856D6', '#FF9500', '#34C759', '#FF3B30', '#30B0C7', '#AF52DE', '#FF2D55', '#1C1C1E']
 
 /** Cómo se ordenan las tarjetas al estudiar: por el método, por orden de creación o al azar. */
-export type StudyOrder = 'spaced' | 'sequential' | 'random'
+export type StudyOrder = 'spaced' | 'weakest' | 'sequential' | 'random'
 
 export const STUDY_ORDERS: { id: StudyOrder; label: string; hint: string }[] = [
   { id: 'spaced', label: 'Repetición espaciada', hint: 'Primero lo más urgente; las nuevas, mezcladas' },
+  { id: 'weakest', label: 'Peor puntuación primero', hint: 'Las que más fallas, primero; las nuevas, al final' },
   { id: 'sequential', label: 'En orden', hint: 'En el orden en que creaste las tarjetas' },
   { id: 'random', label: 'Aleatorio', hint: 'Mezcladas al azar en cada tanda' },
 ]
