@@ -5,6 +5,7 @@ import { deleteAllData, exportBackup, importFile } from '../backup'
 import { relativeDays } from '../format'
 import { ChevronLeft, ChevronRight, Download, Upload } from '../components/Icons'
 import { Segmented, useToast } from '../components/ui'
+import { Picker } from '../components/Picker'
 
 const THEMES: { value: Theme; label: string }[] = [
   { value: 'auto', label: 'Automático' },
@@ -25,7 +26,6 @@ export default function SettingsScreen() {
   const navigate = useNavigate()
   const fileRef = useRef<HTMLInputElement>(null)
   const [exporting, setExporting] = useState(false)
-  const model = MODELS.find((m) => m.id === s.model) ?? MODELS[0]
   const backupOld = !s.lastBackupAt || Date.now() - s.lastBackupAt > 7 * 86_400_000
 
   async function onExport() {
@@ -72,26 +72,22 @@ export default function SettingsScreen() {
             ]}
           />
         </div>
-        <label className="row row-sep">
-          <span style={{ flex: 1 }}>Tarjetas nuevas al día</span>
-          <span className="row-value tnum">{s.newPerDay}</span>
-          <ChevronRight />
-          <select aria-label="Tarjetas nuevas al día" value={s.newPerDay} onChange={(e) => setSetting('newPerDay', Number(e.target.value))} className="select-overlay">
-            {NEW_PER_DAY.map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <label className="row row-sep">
-          <span style={{ flex: 1 }}>Puntuación</span>
-          <span className="row-value">{SCORE_WINDOWS.find((w) => w.value === s.scoreWindow)?.label}</span>
-          <ChevronRight />
-          <select aria-label="Repasos que cuentan para la puntuación" value={s.scoreWindow} onChange={(e) => setSetting('scoreWindow', Number(e.target.value))} className="select-overlay">
-            {SCORE_WINDOWS.map((w) => (
-              <option key={w.value} value={w.value}>{w.label}</option>
-            ))}
-          </select>
-        </label>
+        <Picker
+          className="row-sep"
+          label="Tarjetas nuevas al día"
+          ariaLabel="Tarjetas nuevas al día"
+          value={s.newPerDay}
+          options={NEW_PER_DAY.map((n) => ({ value: n, label: String(n) }))}
+          onChange={(v) => setSetting('newPerDay', v)}
+        />
+        <Picker
+          className="row-sep"
+          label="Puntuación"
+          ariaLabel="Repasos que cuentan para la puntuación"
+          value={s.scoreWindow}
+          options={SCORE_WINDOWS}
+          onChange={(v) => setSetting('scoreWindow', v)}
+        />
       </div>
       <p className="footnote">
         Al terminar cada tanda eliges si sigues o paras. El orden de las tarjetas se elige en cada mazo. La puntuación es el porcentaje de aciertos en los últimos repasos de cada tarjeta («Otra vez» cuenta como fallo); la del mazo es la media de sus tarjetas.
@@ -111,30 +107,26 @@ export default function SettingsScreen() {
           )}
           <ChevronRight />
         </Link>
-        <label className="row">
-          <span style={{ flex: 1 }}>Modelo</span>
-          <span className="row-value">{model.label}</span>
-          <ChevronRight />
-          <select aria-label="Modelo" value={s.model} onChange={(e) => setSetting('model', e.target.value as ModelId)} className="select-overlay">
-            {MODELS.map((m) => (
-              <option key={m.id} value={m.id}>{m.label} — {m.hint}</option>
-            ))}
-          </select>
-        </label>
+        <Picker
+          className="row-sep"
+          label="Modelo"
+          ariaLabel="Modelo"
+          value={s.model}
+          options={MODELS.map((m) => ({ value: m.id as ModelId, label: m.label, hint: m.hint }))}
+          onChange={(v) => setSetting('model', v)}
+        />
       </div>
       <p className="footnote">La clave se guarda solo en este dispositivo. Se crea en platform.claude.com; deja la recarga automática desactivada para no gastar más que tu crédito.</p>
 
       <h2 className="section-title">Apariencia</h2>
-      <label className="row" style={{ borderRadius: 12 }}>
-        <span style={{ flex: 1 }}>Tema</span>
-        <span className="row-value">{THEMES.find((t) => t.value === s.theme)?.label}</span>
-        <ChevronRight />
-        <select aria-label="Tema" value={s.theme} onChange={(e) => setSetting('theme', e.target.value as Theme)} className="select-overlay">
-          {THEMES.map((t) => (
-            <option key={t.value} value={t.value}>{t.label}</option>
-          ))}
-        </select>
-      </label>
+      <Picker
+        style={{ borderRadius: 12 }}
+        label="Tema"
+        ariaLabel="Tema"
+        value={s.theme}
+        options={THEMES}
+        onChange={(v) => setSetting('theme', v)}
+      />
 
       <h2 className="section-title">Tus datos</h2>
       <div className="group" style={{ ['--sep-inset' as string]: '48px' }}>

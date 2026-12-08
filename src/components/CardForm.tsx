@@ -5,8 +5,9 @@ import { makeCard, isNew } from '../scheduler'
 import { dueLabel } from '../format'
 import { useSettings } from '../settings'
 import { scoreCards } from '../score'
-import { ChevronRight, Plus } from './Icons'
+import { Plus } from './Icons'
 import { Switch, useAutoGrow, useToast } from './ui'
+import { Picker } from './Picker'
 
 interface Props {
   deck: Deck
@@ -99,16 +100,14 @@ export function CardForm({ deck, card, onDone }: Props) {
         </button>
       </div>
 
-      <label className="row" style={{ marginTop: 12, borderRadius: 12 }}>
-        <span style={{ flex: 'none' }}>Mazo</span>
-        <span className="row-value" style={{ flex: 1, textAlign: 'right' }}>{target.name}</span>
-        <ChevronRight />
-        <select aria-label="Mazo" value={deckId} onChange={(e) => setDeckId(e.target.value)} className="select-overlay">
-          {decks.map((d) => (
-            <option key={d.id} value={d.id}>{d.name}</option>
-          ))}
-        </select>
-      </label>
+      <Picker
+        style={{ marginTop: 12, borderRadius: 12 }}
+        label="Mazo"
+        ariaLabel="Mazo"
+        value={deckId}
+        options={decks.map((d) => ({ value: d.id, label: d.name }))}
+        onChange={setDeckId}
+      />
 
       <label className="section-title" htmlFor="front">Anverso · lo que se pregunta</label>
       <div className="field">

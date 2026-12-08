@@ -306,9 +306,29 @@ a { color: var(--accent); }
 .chip:disabled { opacity: 0.55; cursor: default; }
 .score.big { font-size: 17px; line-height: 22px; padding: 3px 10px; }
 
-/* Desplegable nativo invisible sobre toda la fila: se pulsa en cualquier punto y el menú del sistema
-   sale alineado con la fila. 16px evita que iOS haga zoom al abrirlo. */
-.select-overlay { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; padding: 0 16px; border: 0; opacity: 0; font-size: 16px; -webkit-appearance: none; appearance: none; cursor: pointer; }
 .row-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-/* En las filas con desplegable, el nombre no se parte en dos líneas; si no cabe, se recorta el valor. */
-.row:has(> .select-overlay) > span:first-child { white-space: nowrap; flex-shrink: 0 !important; }
+
+/* ---------- Desplegable propio ---------- */
+.picker-row { width: 100%; font: inherit; font-size: 17px; color: var(--label); }
+.picker-label { flex: 1 0 auto; white-space: nowrap; text-align: left; }
+.picker-row .row-value { flex: 0 1 auto; text-align: right; }
+.picker-chevron { flex: none; color: var(--label-3, #C7C7CC); transition: transform 0.2s ease; }
+.picker-chevron.open { transform: rotate(180deg); }
+.picker-scrim { position: fixed; inset: 0; z-index: 90; }
+.picker-menu {
+  position: fixed; z-index: 91; overflow-y: auto; overscroll-behavior: contain; padding: 6px 0;
+  background: var(--surface); border-radius: 14px; border: 1px solid var(--sep);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
+  transform-origin: top center; animation: picker-in 0.16s cubic-bezier(0.16, 1, 0.3, 1);
+}
+@keyframes picker-in { from { opacity: 0; transform: translateY(-4px) scale(0.98); } }
+.picker-option {
+  width: 100%; min-height: 44px; display: flex; align-items: center; gap: 8px; padding: 8px 16px 8px 10px;
+  border: 0; background: none; font: inherit; font-size: 17px; color: var(--label); text-align: left; cursor: pointer;
+}
+.picker-option:active, .picker-option:focus-visible { background: var(--surface-press); outline: none; }
+.picker-option[aria-selected='true'] { color: var(--accent); font-weight: 600; }
+.picker-check { width: 18px; flex: none; display: flex; color: var(--accent); }
+.picker-text { display: flex; flex-direction: column; min-width: 0; }
+.picker-hint { font-size: 13px; line-height: 17px; font-weight: 400; color: var(--label-2); }
+@media (prefers-reduced-motion: reduce) { .picker-menu { animation: none; } .picker-chevron { transition: none; } }

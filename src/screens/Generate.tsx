@@ -8,6 +8,7 @@ import { normalizeFront } from '../format'
 import { CardContent } from '../components/CardContent'
 import { CheckCircle, ChevronLeft, ChevronRight, Clipboard, Refresh, Sparkles } from '../components/Icons'
 import { Segmented, useAutoGrow, useToast } from '../components/ui'
+import { Picker } from '../components/Picker'
 
 interface Proposal {
   front: string
@@ -186,24 +187,17 @@ export default function Generate() {
         </Link>
       )}
 
-      <label className="row" style={{ marginTop: 12, borderRadius: 12 }}>
-        <span style={{ flex: 'none' }}>Mazo</span>
-        <span className="row-value" style={{ flex: 1, textAlign: 'right' }}>{target.name}</span>
-        <ChevronRight />
-        <select
-          aria-label="Mazo"
-          value={targetId}
-          onChange={(e) => {
-            setTargetId(e.target.value)
-            setType(null)
-          }}
-          className="select-overlay"
-        >
-          {decks.map((d) => (
-            <option key={d.id} value={d.id}>{d.name}</option>
-          ))}
-        </select>
-      </label>
+      <Picker
+        style={{ marginTop: 12, borderRadius: 12 }}
+        label="Mazo"
+        ariaLabel="Mazo"
+        value={targetId}
+        options={decks.map((d) => ({ value: d.id, label: d.name }))}
+        onChange={(v) => {
+          setTargetId(v)
+          setType(null)
+        }}
+      />
 
       <div className="section-title">
         <label htmlFor="src">Texto</label>
@@ -231,16 +225,14 @@ export default function Generate() {
           <span>Número de tarjetas</span>
           <Segmented label="Número de tarjetas" value={count} onChange={setCount} options={[{ value: 0, label: 'Auto' }, { value: 10, label: '10' }, { value: 20, label: '20' }, { value: 30, label: '30' }]} />
         </div>
-        <label className="row row-sep">
-          <span style={{ flex: 'none' }}>Tipo</span>
-          <span className="row-value" style={{ flex: 1, textAlign: 'right' }}>{DECK_TYPES.find((t) => t.id === cardType)?.label}</span>
-          <ChevronRight />
-          <select aria-label="Tipo de tarjeta" value={cardType} onChange={(e) => setType(e.target.value as DeckType)} className="select-overlay">
-            {DECK_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>{t.label}</option>
-            ))}
-          </select>
-        </label>
+        <Picker
+          className="row-sep"
+          label="Tipo"
+          ariaLabel="Tipo de tarjeta"
+          value={cardType}
+          options={DECK_TYPES.map((t) => ({ value: t.id, label: t.label, hint: t.hint }))}
+          onChange={(v) => setType(v)}
+        />
         <label className="row row-sep" style={{ cursor: 'text' }}>
           <input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Indicaciones (opcional): «añade un ejemplo»" style={{ flex: 1, minWidth: 0, border: 0, background: 'none', outline: 'none', padding: 0, fontSize: 17 }} />
         </label>

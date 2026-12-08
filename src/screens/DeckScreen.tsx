@@ -1,15 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { db, STUDY_ORDERS, type StudyOrder } from '../db'
+import { db, STUDY_ORDERS } from '../db'
 import { countDeck, newStartedToday } from '../queue'
 import { isDue, isNew } from '../scheduler'
 import { useSettings } from '../settings'
 import { dueLabel } from '../format'
-import { ChevronLeft, ChevronRight, More, Plus, Search, Sparkles } from '../components/Icons'
+import { ChevronLeft, More, Plus, Search, Sparkles } from '../components/Icons'
 import { plainPreview } from '../components/CardContent'
 import { deckScore, scoreCards, scoreTone } from '../score'
 import { ActionSheet } from '../components/ui'
+import { Picker } from '../components/Picker'
 
 export default function DeckScreen() {
   const { deckId = '' } = useParams()
@@ -112,16 +113,14 @@ export default function DeckScreen() {
             </span>
             {overall && <span className={`score big ${scoreTone(overall.pct)} tnum`}>{overall.pct} %</span>}
           </div>
-          <label className="row row-sep">
-            <span style={{ flex: 1 }}>Orden</span>
-            <span className="row-value">{STUDY_ORDERS.find((o) => o.id === order)?.label}</span>
-            <ChevronRight />
-            <select aria-label="Orden de las tarjetas al estudiar" value={order} onChange={(e) => db.decks.update(deckId, { order: e.target.value as StudyOrder })} className="select-overlay">
-              {STUDY_ORDERS.map((o) => (
-                <option key={o.id} value={o.id}>{o.label}</option>
-              ))}
-            </select>
-          </label>
+          <Picker
+            className="row-sep"
+            label="Orden"
+            ariaLabel="Orden de las tarjetas al estudiar"
+            value={order}
+            options={STUDY_ORDERS.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
+            onChange={(v) => db.decks.update(deckId, { order: v })}
+          />
         </div>
       )}
 
