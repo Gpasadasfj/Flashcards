@@ -4,26 +4,48 @@ import type { Card, Deck } from '../db'
 import type { ChatHistory } from '../ai'
 import { useSettings } from '../settings'
 import { CardContent, plainPreview } from './CardContent'
-import { ArrowUp } from './Icons'
-import { useAutoGrow } from './ui'
+import { ArrowUp, Copy } from './Icons'
+import { useAutoGrow, useToast } from './ui'
 
 const SUGGESTIONS_HIDDEN = ['Dame una pista', '¿Con qué lo puedo relacionar?', 'Dame contexto']
 const SUGGESTIONS_REVEALED = ['Explícamelo de otra forma', 'Dame un ejemplo', '¿Cómo lo recuerdo?']
+
+async function copyText(text: string): Promise<boolean> {
+  try {
+    await navigator.clipboard.writeText(text)
+    return true
+  } catch {
+    // Respaldo para navegadores sin permiso de portapapeles.
+    const ta = document.createElement('textarea')
+    ta.value = text
+    ta.setAttribute('readonly', '')
+    ta.style.position = 'fixed'
+    ta.style.opacity = '0'
+    document.body.appendChild(ta)
+    ta.select()
+    const ok = document.execCommand('copy')
+    ta.remove()
+    return ok
+  }
+}
 
 function textOf(m: ChatHistory[number]): string {
   if (typeof m.content === 'string') return m.content
   return m.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
 }
 
-export function CardChat({ card, deck, revealed, history, onHistory, onClose }: {
+export function CardChat({ card, deck, revealed, history, onHistory, onAppend, onClose }: {
   card: Card
   deck: Deck
   revealed: boolean
   history: ChatHistory
   onHistory: (h: ChatHistory) => void
+  /** Añade el texto al final de la respuesta de la tarjeta. */
+  onAppend: (text: string) => Promise<void>
   onClose: () => void
 }) {
   const s = useSettings()
+  const toast = useToast()
   const [input, setInput] = useState('')
   const [streaming, setStreaming] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
@@ -63,6 +85,17 @@ export function CardChat({ card, deck, revealed, history, onHistory, onClose }: 
       if (abortRef.current === ctrl) setStreaming(null)
     }
   }
+
+  async function copy(text: string, what: string) {
+    toast((await copyText(text)) ? `${what} copiado` : 'No se pudo copiar')
+  }
+
+  async function append(text: string) {
+    await onAppend(text)
+    toast('Añadido a la respuesta de la tarjeta')
+  }
+
+  const transcript = history.map((m) => `${m.role === 'user' ? 'Tú' : 'Claude'}: ${textOf(m).trim()}`).join('\n\n')
 
   const suggestions = revealed ? SUGGESTIONS_REVEALED : SUGGESTIONS_HIDDEN
 
@@ -109,17 +142,37 @@ export function CardChat({ card, deck, revealed, history, onHistory, onClose }: 
                 ))}
               </div>
             )}
-            {history.map((m, i) => (
-              <div key={i} className={`bubble ${m.role}`}>
-                {m.role === 'user' ? textOf(m) : <CardContent text={textOf(m)} />}
-              </div>
-            ))}
+            {history.map((m, i) => {
+              const text = textOf(m).trim()
+              if (m.role === 'user') return <div key={i} className="bubble user">{text}</div>
+              const added = card.back.includes(text)
+              return (
+                <div key={i} className="bubble-wrap">
+                  <div className="bubble assistant">
+                    <CardContent text={text} />
+                  </div>
+                  <div className="bubble-actions">
+                    <button className="chip small" onClick={() => copy(text, 'Mensaje')}>
+                      <Copy /> Copiar
+                    </button>
+                    <button className="chip small accent" disabled={added || streaming !== null} onClick={() => append(text)}>
+                      {added ? '✓ En la respuesta' : '+ Añadir a la respuesta'}
+                    </button>
+                  </div>
+                </div>
+              )
+            })}
             {streaming !== null && (
               <div className="bubble assistant">
                 {streaming ? <CardContent text={streaming} /> : <span className="typing" aria-label="Claude está escribiendo"><i /><i /><i /></span>}
               </div>
             )}
             {error && <div className="error-box" role="alert">{error}</div>}
+            {history.length > 1 && streaming === null && (
+              <button className="chip small" style={{ alignSelf: 'center', marginTop: 4 }} onClick={() => copy(transcript, 'Chat')}>
+                <Copy /> Copiar todo el chat
+              </button>
+            )}
           </>
         )}
         <div ref={endRef} />

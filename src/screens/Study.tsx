@@ -206,6 +206,12 @@ export default function Study() {
           revealed={revealed}
           history={chatHistory}
           onHistory={(history) => saveChat(card, history)}
+          onAppend={async (text) => {
+            // Respuesta + salto de línea + línea en blanco + texto del mensaje.
+            const back = `${card.back.trimEnd()}\n\n${text.trim()}`
+            await db.cards.update(card.id, { back })
+            setBatch((b) => b && b.map((c) => (c.id === card.id ? { ...c, back } : c)))
+          }}
           onClose={() => setChatOpen(false)}
         />
       )}
