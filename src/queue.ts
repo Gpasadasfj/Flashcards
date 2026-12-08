@@ -1,5 +1,5 @@
 import { State } from 'ts-fsrs'
-import { db, type Card } from './db'
+import { db, type Card, type StudyOrder } from './db'
 import { isDue, isNew, startOfToday } from './scheduler'
 
 const DAY = 24 * 60 * 60 * 1000
@@ -53,7 +53,9 @@ export function interleave(reviews: Card[], fresh: Card[]): Card[] {
   return out
 }
 
-export type StudyOrder = 'spaced' | 'sequential' | 'random'
+export type { StudyOrder }
+/** Un orden para todo, o el orden de cada mazo. */
+export type OrderOf = StudyOrder | ((deckId: string) => StudyOrder)
 
 function shuffle<T>(items: T[]): T[] {
   const a = [...items]
@@ -72,16 +74,39 @@ function arrange(reviews: Card[], fresh: Card[], order: StudyOrder): Card[] {
 }
 
 /**
+ * Ordena respetando el orden de cada mazo. Si todos los mazos usan el mismo, se ordena todo junto;
+ * si no, se ordena cada mazo por separado y se van alternando sus tarjetas.
+ */
+function arrangeByDeck(reviews: Card[], fresh: Card[], order: OrderOf): Card[] {
+  if (typeof order === 'string') return arrange(reviews, fresh, order)
+  const deckIds = [...new Set([...reviews, ...fresh].map((c) => c.deckId))]
+  const orders = new Set(deckIds.map(order))
+  if (orders.size <= 1) return arrange(reviews, fresh, [...orders][0] ?? 'spaced')
+  const lists = deckIds.map((id) =>
+    arrange(
+      reviews.filter((c) => c.deckId === id),
+      fresh.filter((c) => c.deckId === id),
+      order(id),
+    ),
+  )
+  const out: Card[] = []
+  for (let i = 0; out.length < reviews.length + fresh.length; i++) {
+    for (const l of lists) if (i < l.length) out.push(l[i])
+  }
+  return out
+}
+
+/**
  * Cola de estudio: lo que vence hoy y las nuevas permitidas.
  * `exclude` evita repetir en la misma tanda una tarjeta ya vista.
  */
-export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now(), order: StudyOrder = 'spaced'): Card[] {
+export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now(), order: OrderOf = 'spaced'): Card[] {
   const reviews = cards.filter((c) => !exclude.has(c.id) && isDue(c, now))
   const fresh = cards
     .filter((c) => !exclude.has(c.id) && isNew(c))
     .sort((a, b) => a.createdAt - b.createdAt)
     .slice(0, Math.max(0, newAvailable))
-  return arrange(reviews, fresh, order)
+  return arrangeByDeck(reviews, fresh, order)
 }
 
 /**
@@ -89,7 +114,7 @@ export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<str
  * fallada hace un rato), luego las que aún no tocaban y las nuevas sin límite diario.
  * Se dejan para el final las que ya se han repasado hoy, para no repetir lo recién visto.
  */
-export function buildExtraQueue(cards: Card[], now = Date.now(), order: StudyOrder = 'spaced'): Card[] {
+export function buildExtraQueue(cards: Card[], now = Date.now(), order: OrderOf = 'spaced'): Card[] {
   const today = startOfToday(now)
   const due = cards.filter((c) => !isNew(c) && isDue(c, now))
   const dueIds = new Set(due.map((c) => c.id))
@@ -97,8 +122,8 @@ export function buildExtraQueue(cards: Card[], now = Date.now(), order: StudyOrd
   const seenToday = (c: Card) => (c.last_review ?? 0) >= today
   const first = rest.filter((c) => !seenToday(c))
   const later = rest.filter(seenToday)
-  const part = (list: Card[]) => arrange(list.filter((c) => !isNew(c)), list.filter(isNew), order)
-  return [...arrange(due, [], order), ...part(first), ...part(later)]
+  const part = (list: Card[]) => arrangeByDeck(list.filter((c) => !isNew(c)), list.filter(isNew), order)
+  return [...arrangeByDeck(due, [], order), ...part(first), ...part(later)]
 }
 
 /** Días seguidos estudiando, contando hoy o, si hoy aún no, hasta ayer. */

@@ -37,7 +37,14 @@ export function CardForm({ deck, card, onDone }: Props) {
     const f = front.trim()
     const b = back.trim()
     if (card) {
-      await db.cards.update(card.id, { front: f, back: b, deckId })
+      await db.transaction('rw', db.cards, db.logs, db.chats, async () => {
+        await db.cards.update(card.id, { front: f, back: b, deckId })
+        if (deckId !== card.deckId) {
+          // Si cambia de mazo, su historial y su chat se van con ella.
+          await db.logs.where('cardId').equals(card.id).modify({ deckId })
+          await db.chats.where('cardId').equals(card.id).modify({ deckId })
+        }
+      })
     } else {
       const now = Date.now()
       const fresh = [makeCard(deckId, f, b, now)]

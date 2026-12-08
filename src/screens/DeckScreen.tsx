@@ -1,14 +1,14 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { db } from '../db'
+import { db, STUDY_ORDERS, type StudyOrder } from '../db'
 import { countDeck, newStartedToday } from '../queue'
 import { isDue, isNew } from '../scheduler'
 import { useSettings } from '../settings'
 import { dueLabel } from '../format'
-import { ChevronLeft, More, Plus, Search, Sparkles } from '../components/Icons'
+import { ChevronLeft, ChevronRight, More, Plus, Search, Sparkles } from '../components/Icons'
 import { plainPreview } from '../components/CardContent'
-import { scoreCards, scoreTone } from '../score'
+import { deckScore, scoreCards, scoreTone } from '../score'
 import { ActionSheet } from '../components/ui'
 
 export default function DeckScreen() {
@@ -20,7 +20,7 @@ export default function DeckScreen() {
   const deck = useLiveQuery(async () => (await db.decks.get(deckId)) ?? null, [deckId])
   const cards = useLiveQuery(() => db.cards.where('deckId').equals(deckId).toArray(), [deckId])
   const startedToday = useLiveQuery(() => newStartedToday(), [cards]) ?? 0
-  const logs = useLiveQuery(() => db.logs.where('deckId').equals(deckId).toArray(), [deckId, cards])
+  const logs = useLiveQuery(() => (cards ? db.logs.where('cardId').anyOf(cards.map((c) => c.id)).toArray() : []), [cards])
   const scores = useMemo(() => scoreCards(logs ?? [], settings.scoreWindow), [logs, settings.scoreWindow])
 
   const now = Date.now()
@@ -44,6 +44,8 @@ export default function DeckScreen() {
 
   const counts = countDeck(cards, Math.max(0, settings.newPerDay - startedToday), now)
   const pending = counts.due + counts.newToday
+  const overall = deckScore(scores, cards.map((c) => c.id))
+  const order = deck.order ?? settings.order
   const q = query.trim().toLowerCase()
   const visible = q ? sorted.filter((c) => c.front.toLowerCase().includes(q) || c.back.toLowerCase().includes(q)) : sorted
 
@@ -96,6 +98,32 @@ export default function DeckScreen() {
           Generar con IA
         </Link>
       </div>
+
+      {cards.length > 0 && (
+        <div className="group" style={{ marginTop: 22 }}>
+          <div className="row" style={{ cursor: 'default', paddingRight: 16 }}>
+            <span className="row-main">
+              <span className="row-title">Puntuación del mazo</span>
+              <span className="row-sub">
+                {overall
+                  ? `Media de ${overall.cards} ${overall.cards === 1 ? 'tarjeta estudiada' : 'tarjetas estudiadas'}${overall.cards < cards.length ? ` de ${cards.length}` : ''}`
+                  : 'Aún no has estudiado ninguna tarjeta'}
+              </span>
+            </span>
+            {overall && <span className={`score big ${scoreTone(overall.pct)} tnum`}>{overall.pct} %</span>}
+          </div>
+          <label className="row row-sep">
+            <span style={{ flex: 1 }}>Orden al estudiar</span>
+            <span className="row-value">{STUDY_ORDERS.find((o) => o.id === order)?.label}</span>
+            <ChevronRight />
+            <select aria-label="Orden de las tarjetas al estudiar" value={order} onChange={(e) => db.decks.update(deckId, { order: e.target.value as StudyOrder })} style={{ position: 'absolute', inset: 0, opacity: 0 }}>
+              {STUDY_ORDERS.map((o) => (
+                <option key={o.id} value={o.id}>{o.label}</option>
+              ))}
+            </select>
+          </label>
+        </div>
+      )}
 
       {cards.length > 0 ? (
         <>

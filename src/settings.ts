@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from './db'
-import type { StudyOrder } from './queue'
+import type { StudyOrder } from './db'
 
 export type Theme = 'auto' | 'light' | 'dark'
 
@@ -19,6 +19,7 @@ export interface Settings {
   model: ModelId
   theme: Theme
   lastBackupAt: number | null
+  /** Orden antiguo, común a todos los mazos: solo se usa en mazos que aún no tienen el suyo. */
   order: StudyOrder
   /** Cuántos repasos recientes cuentan para la puntuación de cada tarjeta (0 = todos). */
   scoreWindow: number

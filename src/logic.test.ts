@@ -132,3 +132,26 @@ describe('puntuación', () => {
     expect(scoreCards(logs, 4).get('c')?.pct).toBe(75)
   })
 })
+
+describe('orden por mazo y puntuación del mazo', () => {
+  it('respeta el orden de cada mazo y alterna entre mazos', async () => {
+    const { buildQueue } = await import('./queue')
+    const now = Date.now()
+    const a = [0, 1, 2].map((i) => ({ ...makeCard('A', `a${i}`, 'b', now - 1000 * (9 - i)) }))
+    const b = [0, 1, 2].map((i) => ({ ...makeCard('B', `b${i}`, 'b', now - 1000 * (5 - i)) }))
+    const q = buildQueue([...b, ...a], 10, undefined, now, (id) => (id === 'A' ? 'sequential' : 'random')).map((c) => c.front)
+    expect(q.filter((f) => f.startsWith('a'))).toEqual(['a0', 'a1', 'a2'])
+    expect(q.filter((f) => f.startsWith('b')).sort()).toEqual(['b0', 'b1', 'b2'])
+    expect(q).toHaveLength(6)
+  })
+
+  it('la puntuación del mazo es la media de sus tarjetas', async () => {
+    const { deckScore } = await import('./score')
+    const scores = new Map([
+      ['x', { pct: 100, hits: 10, total: 10 }],
+      ['y', { pct: 50, hits: 1, total: 2 }],
+    ])
+    expect(deckScore(scores, ['x', 'y', 'z'])).toEqual({ pct: 75, cards: 2 })
+    expect(deckScore(scores, ['z'])).toBeNull()
+  })
+})

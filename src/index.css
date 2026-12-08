@@ -304,3 +304,4 @@ a { color: var(--accent); }
 .bubble-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 4px; }
 .chip.small { height: 28px; padding: 0 10px; font-size: 13px; }
 .chip:disabled { opacity: 0.55; cursor: default; }
+.score.big { font-size: 17px; line-height: 22px; padding: 3px 10px; }

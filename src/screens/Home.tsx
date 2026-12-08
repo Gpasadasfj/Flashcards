@@ -1,11 +1,12 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useRef } from 'react'
+import { useMemo, useRef } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { db, type Card } from '../db'
 import { countDeck, getStreak, newStartedToday } from '../queue'
 import { useSettings } from '../settings'
 import { estimateMinutes, longDate, nextReviewPhrase, plural } from '../format'
 import { importFile } from '../backup'
+import { deckScore, scoreCards, scoreTone } from '../score'
 import { Check, ChevronRight, DeckIcon, Download, Flame, Gear, PlusCircle } from '../components/Icons'
 import { useToast } from '../components/ui'
 
@@ -18,13 +19,19 @@ export default function Home() {
   const cards = useLiveQuery(() => db.cards.toArray(), [])
   const startedToday = useLiveQuery(() => newStartedToday(), [cards]) ?? 0
   const streak = useLiveQuery(() => getStreak(), [cards]) ?? 0
+  const logs = useLiveQuery(() => db.logs.toArray(), [cards])
+  const scores = useMemo(() => scoreCards(logs ?? [], settings.scoreWindow), [logs, settings.scoreWindow])
 
   if (!decks || !cards) return <div className="screen" />
 
   const newAvailable = Math.max(0, settings.newPerDay - startedToday)
   const byDeck = new Map<string, Card[]>()
   for (const c of cards) byDeck.set(c.deckId, [...(byDeck.get(c.deckId) ?? []), c])
-  const rows = decks.map((d) => ({ deck: d, counts: countDeck(byDeck.get(d.id) ?? [], newAvailable) }))
+  const rows = decks.map((d) => ({
+    deck: d,
+    counts: countDeck(byDeck.get(d.id) ?? [], newAvailable),
+    score: deckScore(scores, (byDeck.get(d.id) ?? []).map((c) => c.id)),
+  }))
   const totals = countDeck(cards, newAvailable)
   const todayTotal = totals.due + totals.newToday
 
@@ -96,7 +103,7 @@ export default function Home() {
 
           <h2 className="section-title">Mazos</h2>
           <nav aria-label="Mazos" className="group" style={{ ['--sep-inset' as string]: '60px' }}>
-            {rows.map(({ deck, counts }) => {
+            {rows.map(({ deck, counts, score }) => {
               const pending = counts.due + counts.newToday
               const parts = []
               if (counts.due) parts.push(plural(counts.due, 'repaso', 'repasos'))
@@ -116,6 +123,11 @@ export default function Home() {
                     <span className="row-title ellipsis">{deck.name}</span>
                     <span className="row-sub">{sub}</span>
                   </span>
+                  {score && (
+                    <span className={`score ${scoreTone(score.pct)} tnum`} aria-label={`Puntuación del mazo: ${score.pct} %`}>
+                      {score.pct} %
+                    </span>
+                  )}
                   {pending > 0 ? <span className="count tnum">{pending}</span> : counts.total > 0 ? <Check /> : null}
                   <ChevronRight />
                 </Link>

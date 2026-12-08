@@ -57,9 +57,11 @@ export default function Study() {
 
   const startBatch = useCallback(async () => {
     const [settings, cards, started, allDecks] = await Promise.all([getSettings(), loadCards(deckId), newStartedToday(), db.decks.toArray()])
-    const queue = extra ? buildExtraQueue(cards, Date.now(), settings.order) : buildQueue(cards, Math.max(0, settings.newPerDay - started), undefined, Date.now(), settings.order)
+    const deckMap = new Map(allDecks.map((d) => [d.id, d]))
+    const orderOf = (id: string) => deckMap.get(id)?.order ?? settings.order
+    const queue = extra ? buildExtraQueue(cards, Date.now(), orderOf) : buildQueue(cards, Math.max(0, settings.newPerDay - started), undefined, Date.now(), orderOf)
     const size = settings.batchSize > 0 ? settings.batchSize : queue.length
-    setDecks(new Map(allDecks.map((d) => [d.id, d])))
+    setDecks(deckMap)
     setBatchSize(size)
     setBatch(queue.slice(0, size))
     setIndex(0)
