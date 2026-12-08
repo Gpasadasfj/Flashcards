@@ -89,6 +89,11 @@ export default function Study() {
   }, [startBatch])
 
   const card = batch && index < batch.length ? batch[index] : null
+  // Si la tanda se queda sin tarjeta actual sin haber valorado la última (p. ej. al borrarla), se muestra el resumen.
+  const batchOver = batch !== null && index >= batch.length
+  useEffect(() => {
+    if (batchOver && !summary) finish()
+  }, [batchOver, summary])
   // El chat de cada tarjeta se guarda: al volver a salir la tarjeta, sigue ahí.
   const chat = useLiveQuery(() => (card ? db.chats.get(card.id) : undefined), [card?.id])
   const live = useSettings()
