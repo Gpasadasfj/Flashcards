@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { db, DECK_TYPES, type DeckType } from '../db'
+import { db, DECK_TYPES, type CardKind, type DeckType } from '../db'
 import { makeCard } from '../scheduler'
 import { MODELS, useSettings } from '../settings'
 import { normalizeFront } from '../format'
@@ -16,6 +16,10 @@ interface Proposal {
   back: string
   on: boolean
   dup: boolean
+  /** Solo en las de test. */
+  options?: string[]
+  correct?: number
+  explanation?: string
 }
 
 const COST_HINT: Record<string, string> = {
@@ -37,6 +41,7 @@ export default function Generate() {
   const [text, setText] = useState('')
   const [count, setCount] = useState<number>(0)
   const [type, setType] = useState<DeckType | null>(null)
+  const [format, setFormat] = useState<CardKind>('basic')
   const [hint, setHint] = useState('')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -76,6 +81,7 @@ export default function Generate() {
         hint,
         deckName: target.name,
         existingFronts: (existing ?? []).map((c) => c.front),
+        format,
       })
       if (!cards.length) throw new Error('Claude no ha encontrado nada que convertir en tarjetas en este texto.')
       const known = new Set((existing ?? []).map((c) => normalizeFront(c.front)))
@@ -101,9 +107,22 @@ export default function Generate() {
 
   async function addSelected() {
     if (!proposals || !target) return
-    const chosen = proposals.filter((p) => p.on && p.front.trim() && p.back.trim())
+    const chosen = proposals.filter((p) => p.on && p.front.trim() && (p.options ? p.options.every((o) => o.trim()) : p.back.trim()))
     const now = Date.now()
-    await db.cards.bulkAdd(chosen.map((p, i) => makeCard(target.id, p.front.trim(), p.back.trim(), now + i)))
+    await db.cards.bulkAdd(
+      chosen.map((p, i) => {
+        if (!p.options) return makeCard(target.id, p.front.trim(), p.back.trim(), now + i)
+        const options = p.options.map((o) => o.trim())
+        const correct = p.correct ?? 0
+        return {
+          ...makeCard(target.id, p.front.trim(), options[correct], now + i),
+          kind: 'test' as const,
+          options,
+          correct,
+          explanation: p.explanation?.trim() || undefined,
+        }
+      }),
+    )
     toast(chosen.length === 1 ? '1 tarjeta añadida' : `${chosen.length} tarjetas añadidas`)
     navigate(`/mazo/${target.id}`, { replace: true })
   }
@@ -120,7 +139,11 @@ export default function Generate() {
             {loading ? 'Generando…' : <><Refresh />Regenerar</>}
           </button>
         </div>
-        <h1 className="title2">{proposals.length === 1 ? '1 tarjeta propuesta' : `${proposals.length} tarjetas propuestas`}</h1>
+        <h1 className="title2">
+          {proposals.some((p) => p.options)
+            ? proposals.length === 1 ? '1 pregunta de test' : `${proposals.length} preguntas de test`
+            : proposals.length === 1 ? '1 tarjeta propuesta' : `${proposals.length} tarjetas propuestas`}
+        </h1>
         <p className="subtitle" style={{ marginTop: 2 }}>
           Toca una para editarla.{dups > 0 && ' Las que ya tenías vienen desmarcadas.'}
         </p>
@@ -139,8 +162,35 @@ export default function Generate() {
               </button>
               {editing === i ? (
                 <div style={{ flex: 1, minWidth: 0, padding: '10px 16px 12px 0', display: 'flex', flexDirection: 'column', gap: 8 }}>
-                  <EditBox value={p.front} label="Anverso" bold mono={cardType === 'code'} onChange={(v) => update(i, { front: v })} />
-                  <EditBox value={p.back} label="Reverso" mono={cardType === 'code'} onChange={(v) => update(i, { back: v })} />
+                  <EditBox value={p.front} label={p.options ? 'Pregunta' : 'Anverso'} bold mono={cardType === 'code'} onChange={(v) => update(i, { front: v })} />
+                  {p.options ? (
+                    <>
+                      {p.options.map((o, k) => (
+                        <div key={k} style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <button
+                            type="button"
+                            className={`test-radio${p.correct === k ? ' on' : ''}`}
+                            aria-label={`Marcar la respuesta ${'ABCD'[k]} como correcta`}
+                            aria-pressed={p.correct === k}
+                            onClick={() => update(i, { correct: k, back: p.options![k] })}
+                          >
+                            {p.correct === k ? '✓' : 'ABCD'[k]}
+                          </button>
+                          <div style={{ flex: 1, minWidth: 0 }}>
+                            <EditBox
+                              value={o}
+                              label={`Respuesta ${'ABCD'[k]}`}
+                              mono={cardType === 'code'}
+                              onChange={(v) => update(i, { options: p.options!.map((x, j) => (j === k ? v : x)), ...(p.correct === k ? { back: v } : {}) })}
+                            />
+                          </div>
+                        </div>
+                      ))}
+                      <EditBox value={p.explanation ?? ''} label="Explicación (opcional)" mono={cardType === 'code'} onChange={(v) => update(i, { explanation: v })} />
+                    </>
+                  ) : (
+                    <EditBox value={p.back} label="Reverso" mono={cardType === 'code'} onChange={(v) => update(i, { back: v })} />
+                  )}
                   <button className="chip accent" style={{ alignSelf: 'flex-start' }} onClick={() => setEditing(null)}>Listo</button>
                 </div>
               ) : (
@@ -149,7 +199,21 @@ export default function Generate() {
                   style={{ flex: 1, minWidth: 0, textAlign: 'left', border: 0, background: 'none', padding: '10px 16px 10px 6px', cursor: 'pointer', opacity: p.on ? 1 : 0.55, display: 'flex', flexDirection: 'column', gap: 2 }}
                 >
                   <CardContent text={p.front} />
-                  <CardContent text={p.back} className="row-sub15" />
+                  {p.options ? (
+                    <>
+                      <ul className="gen-options">
+                        {p.options.map((o, k) => (
+                          <li key={k} className={k === p.correct ? 'ok' : undefined}>
+                            <span aria-hidden="true">{k === p.correct ? '✓' : '·'}</span>
+                            <CardContent text={o} />
+                          </li>
+                        ))}
+                      </ul>
+                      {p.explanation && <CardContent text={p.explanation} className="row-sub15" />}
+                    </>
+                  ) : (
+                    <CardContent text={p.back} className="row-sub15" />
+                  )}
                   {p.dup && <span style={{ marginTop: 2, fontSize: 13, fontWeight: 600, color: 'var(--orange-text)' }}>Ya está en el mazo</span>}
                 </button>
               )}
@@ -222,6 +286,10 @@ export default function Generate() {
       <h2 className="section-title">Opciones</h2>
       <div className="group">
         <div style={{ padding: '11px 16px', display: 'flex', flexDirection: 'column', gap: 9 }}>
+          <span>Formato</span>
+          <Segmented label="Formato de las tarjetas" value={format} onChange={setFormat} options={[{ value: 'basic', label: 'Normal' }, { value: 'test', label: 'Test (4 respuestas)' }]} />
+        </div>
+        <div className="row-sep" style={{ padding: '11px 16px', display: 'flex', flexDirection: 'column', gap: 9, position: 'relative' }}>
           <span>Número de tarjetas</span>
           <Segmented label="Número de tarjetas" value={count} onChange={setCount} options={[{ value: 0, label: 'Auto' }, { value: 10, label: '10' }, { value: 20, label: '20' }, { value: 30, label: '30' }]} />
         </div>

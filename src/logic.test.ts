@@ -167,3 +167,28 @@ describe('peor puntuación primero', () => {
     expect(buildExtraQueue(cards, now, 'weakest', scores).map((c) => c.id)).toEqual(['mal', 'regular', 'bien', 'nueva'])
   })
 })
+
+describe('preguntas de test generadas', () => {
+  it('desordena las respuestas y mantiene cuál es la correcta', async () => {
+    const { normalizeTestCard } = await import('./testcards')
+    for (let k = 0; k < 20; k++) {
+      const r = normalizeTestCard({ question: ' ¿Capital de Francia? ', options: ['París', 'Lyon', 'Niza', 'Lille'], correct: 0, explanation: ' Es la capital. ' })!
+      expect(r.front).toBe('¿Capital de Francia?')
+      expect(r.options[r.correct]).toBe('París')
+      expect(r.back).toBe('París')
+      expect([...r.options].sort()).toEqual(['Lille', 'Lyon', 'Niza', 'París'])
+      expect(r.explanation).toBe('Es la capital.')
+    }
+  })
+
+  it('descarta preguntas mal formadas', async () => {
+    const { normalizeTestCard } = await import('./testcards')
+    const ok = { question: 'P', options: ['a', 'b', 'c', 'd'], correct: 1, explanation: '' }
+    expect(normalizeTestCard({ ...ok, options: ['a', 'b', 'c'] })).toBeNull()
+    expect(normalizeTestCard({ ...ok, options: ['a', 'b', 'c', ''] })).toBeNull()
+    expect(normalizeTestCard({ ...ok, options: ['a', 'b', 'c', 'A'] })).toBeNull()
+    expect(normalizeTestCard({ ...ok, correct: 4 })).toBeNull()
+    expect(normalizeTestCard({ ...ok, question: ' ' })).toBeNull()
+    expect(normalizeTestCard(ok)).not.toBeNull()
+  })
+})

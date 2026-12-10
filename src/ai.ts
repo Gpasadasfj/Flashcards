@@ -1,11 +1,16 @@
 import Anthropic from '@anthropic-ai/sdk'
 import { jsonSchemaOutputFormat } from '@anthropic-ai/sdk/helpers/json-schema'
-import type { DeckType } from './db'
+import type { CardKind, DeckType } from './db'
+import { normalizeTestCard, type TestProposal } from './testcards'
 import type { ModelId } from './settings'
 
 export interface GeneratedCard {
   front: string
   back: string
+  /** Solo en las de test. */
+  options?: string[]
+  correct?: number
+  explanation?: string
 }
 
 export interface GenerateOptions {
@@ -18,6 +23,43 @@ export interface GenerateOptions {
   hint: string
   deckName: string
   existingFronts: string[]
+  /** Normal (anverso/reverso) o test (pregunta con 4 respuestas). */
+  format?: CardKind
+}
+
+const TEST_SCHEMA = {
+  type: 'object',
+  properties: {
+    cards: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          question: { type: 'string' },
+          options: { type: 'array', items: { type: 'string' } },
+          correct: { type: 'integer' },
+          explanation: { type: 'string' },
+        },
+        required: ['question', 'options', 'correct', 'explanation'],
+        additionalProperties: false,
+      },
+    },
+  },
+  required: ['cards'],
+  additionalProperties: false,
+} as const
+
+const TEST_RULES =
+  'Son preguntas tipo test. Cada una tiene exactamente 4 respuestas en «options» y solo una es correcta; «correct» es su posición (0 a 3). ' +
+  'Las 3 incorrectas deben ser plausibles: del mismo tipo, estilo y longitud parecida que la correcta, basadas en confusiones habituales. ' +
+  'No uses «todas las anteriores», «ninguna de las anteriores» ni respuestas absurdas, y no repitas respuestas. ' +
+  'Reparte la posición de la correcta entre 0 y 3. ' +
+  'En «explanation», en una o dos frases, explica por qué la correcta lo es y, si ayuda, por qué la trampa más tentadora no lo es.'
+
+const TEST_TYPE_RULES: Record<DeckType, string> = {
+  vocab: 'El tema es vocabulario: pregunta por el significado de palabras o expresiones del texto («¿Qué significa «to come up with»?») o por la palabra que encaja en una frase. Las respuestas, en español si son traducciones.',
+  qa: 'Pregunta por los conceptos, definiciones, fechas y relaciones importantes del texto. Una sola idea por pregunta.',
+  code: 'El tema es programación: mezcla «¿Qué muestra este código?», «¿Dónde está el error?» y preguntas de concepto. Pon el código de la pregunta en bloques Markdown con triple acento grave y el lenguaje (como mucho 12 líneas), y usa `código en línea` en las respuestas cuando sean código.',
 }
 
 const SCHEMA = {
@@ -62,7 +104,7 @@ function buildPrompt(o: GenerateOptions): { system: string; user: string } {
   const system =
     'Creas flashcards para una app de repetición espaciada. Escribe en español salvo el contenido que deba ir en otro idioma (palabras que se estudian, código). ' +
     'Las tarjetas deben poder estudiarse por separado, sin depender del texto original. No inventes datos que no estén en el texto o que no sean conocimiento establecido.\n\n' +
-    TYPE_RULES[o.type]
+    (o.format === 'test' ? `${TEST_RULES}\n\n${TEST_TYPE_RULES[o.type]}` : TYPE_RULES[o.type])
   const user =
     `Mazo: «${o.deckName}».\n${count}${o.hint.trim() ? `\nIndicaciones del usuario: ${o.hint.trim()}` : ''}${existing}\n\n` +
     `Este es el texto del que debes sacar las tarjetas:\n<texto>\n${o.text}\n</texto>`
@@ -75,6 +117,7 @@ function client(apiKey: string) {
 }
 
 export async function generateCards(o: GenerateOptions): Promise<GeneratedCard[]> {
+  if (o.format === 'test') return generateTestCards(o)
   const { system, user } = buildPrompt(o)
   const base = {
     model: o.model,
@@ -95,6 +138,32 @@ export async function generateCards(o: GenerateOptions): Promise<GeneratedCard[]
     const cards = res.parsed_output?.cards
     if (!cards) throw new Error('La respuesta de Claude no tenía el formato esperado. Vuelve a intentarlo.')
     return cards.map((c) => ({ front: c.front.trim(), back: c.back.trim() })).filter((c) => c.front && c.back)
+  } catch (e) {
+    throw friendlyError(e)
+  }
+}
+
+async function generateTestCards(o: GenerateOptions): Promise<TestProposal[]> {
+  const { system, user } = buildPrompt(o)
+  const base = {
+    model: o.model,
+    max_tokens: 16000,
+    system,
+    messages: [{ role: 'user' as const, content: user }],
+    output_config: { format: jsonSchemaOutputFormat(TEST_SCHEMA) },
+  }
+  try {
+    const c = client(o.apiKey)
+    const res =
+      o.model === 'claude-haiku-5-5'
+        ? await c.messages.parse(base)
+        : await c.beta.messages.parse({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+    if (res.stop_reason === 'refusal') throw new Error('Claude no ha querido generar tarjetas con este texto. Prueba con otro texto.')
+    if (res.stop_reason === 'max_tokens') throw new Error('El texto es demasiado largo para generarlo de una vez. Prueba con un trozo más corto.')
+    const cards = res.parsed_output?.cards
+    if (!cards) throw new Error('La respuesta de Claude no tenía el formato esperado. Vuelve a intentarlo.')
+    // Se descartan las que no tengan exactamente 4 respuestas distintas y una correcta válida.
+    return cards.map((c) => normalizeTestCard({ ...c, options: [...c.options] })).filter((c): c is TestProposal => c !== null)
   } catch (e) {
     throw friendlyError(e)
   }

@@ -364,3 +364,7 @@ a { color: var(--accent); }
 .test-result.ok { color: var(--green-text); }
 .test-result.ko { color: var(--again-fg); }
 @media (prefers-reduced-motion: reduce) { .test-option { transition: none; } }
+.gen-options { list-style: none; margin: 4px 0 2px; padding: 0; display: flex; flex-direction: column; gap: 2px; font-size: 15px; line-height: 20px; color: var(--label-2); }
+.gen-options li { display: flex; gap: 6px; }
+.gen-options li > span { flex: none; width: 12px; text-align: center; }
+.gen-options li.ok { color: var(--green-text); font-weight: 600; }
