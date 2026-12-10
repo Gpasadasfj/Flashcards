@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { Card, Deck } from '../db'
-import type { ChatHistory } from '../ai'
+import { chatAboutCard, type ChatHistory } from '../ai'
 import { useSettings } from '../settings'
 import { CardContent, plainPreview } from './CardContent'
 import { ArrowUp, Copy } from './Icons'
@@ -69,7 +69,6 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
     const ctrl = new AbortController()
     abortRef.current = ctrl
     try {
-      const { chatAboutCard } = await import('../ai')
       const done = await chatAboutCard(
         { apiKey: s.apiKey, model: s.model, history: next, signal: ctrl.signal, card: { deckName: deck.name, type: deck.type, front: card.front, back: card.back, revealed } },
         setStreaming,

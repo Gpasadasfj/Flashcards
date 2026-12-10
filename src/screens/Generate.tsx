@@ -9,6 +9,7 @@ import { CardContent } from '../components/CardContent'
 import { CheckCircle, ChevronLeft, ChevronRight, Clipboard, Refresh, Sparkles } from '../components/Icons'
 import { Segmented, useAutoGrow, useToast } from '../components/ui'
 import { Picker } from '../components/Picker'
+import { generateCards } from '../ai'
 
 interface Proposal {
   front: string
@@ -66,7 +67,6 @@ export default function Generate() {
     setError(null)
     try {
       // El SDK de Claude se carga solo cuando hace falta, para que la app arranque rápido.
-      const { generateCards } = await import('../ai')
       const cards = await generateCards({
         apiKey: settings.apiKey,
         model: settings.model,

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { setSetting, useSettings } from '../settings'
 import { useToast } from '../components/ui'
+import { testApiKey } from '../ai'
 
 export default function ApiKeyScreen() {
   const s = useSettings()
@@ -25,7 +26,6 @@ export default function ApiKeyScreen() {
     }
     setChecking(true)
     try {
-      const { testApiKey } = await import('../ai')
       await testApiKey(k, s.model)
       await setSetting('apiKey', k)
       toast('Clave guardada')

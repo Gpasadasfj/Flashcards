@@ -7,7 +7,13 @@ import { VitePWA } from 'vite-plugin-pwa'
 export default defineConfig({
   base: './',
   // Compatibilidad con versiones de iOS algo antiguas.
-  build: { target: ['es2020', 'safari14', 'chrome90'] },
+  build: {
+    target: ['es2020', 'safari14', 'chrome90'],
+    // Todo en un solo archivo: si la app se actualiza mientras está abierta, no puede faltar un trozo
+    // («Importing a module script failed»). Para uso personal y precargada sin conexión, no penaliza.
+    rollupOptions: { output: { inlineDynamicImports: true } },
+    chunkSizeWarningLimit: 1200,
+  },
   plugins: [
     react(),
     VitePWA({
