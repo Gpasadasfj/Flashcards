@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { db, DECK_TYPES, type CardKind, type DeckType } from '../db'
 import { makeCard } from '../scheduler'
-import { MODELS, useSettings } from '../settings'
+import { MODELS, setSetting, useSettings, type ModelId } from '../settings'
 import { normalizeFront } from '../format'
 import { CardContent } from '../components/CardContent'
 import { CheckCircle, ChevronLeft, ChevronRight, Clipboard, Refresh, Sparkles } from '../components/Icons'
@@ -63,7 +63,7 @@ export default function Generate() {
   }
 
   const cardType = type ?? target.type
-  const model = MODELS.find((m) => m.id === settings.model) ?? MODELS[0]
+  const model = MODELS.find((m) => m.id === (settings.genModel ?? settings.model)) ?? MODELS[0]
   const hasKey = settings.apiKey.trim() !== ''
 
   async function run() {
@@ -71,10 +71,9 @@ export default function Generate() {
     setLoading(true)
     setError(null)
     try {
-      // El SDK de Claude se carga solo cuando hace falta, para que la app arranque rápido.
       const cards = await generateCards({
         apiKey: settings.apiKey,
-        model: settings.model,
+        model: model.id,
         text: text.trim(),
         type: cardType,
         count: count || null,
@@ -300,6 +299,14 @@ export default function Generate() {
           value={cardType}
           options={DECK_TYPES.map((t) => ({ value: t.id, label: t.label, hint: t.hint }))}
           onChange={(v) => setType(v)}
+        />
+        <Picker
+          className="row-sep"
+          label="Modelo"
+          ariaLabel="Modelo de Claude"
+          value={model.id as ModelId}
+          options={MODELS.map((m) => ({ value: m.id as ModelId, label: m.label, hint: `${m.hint} · ${COST_HINT[m.id]}` }))}
+          onChange={(v) => setSetting('genModel', v)}
         />
         <label className="row row-sep" style={{ cursor: 'text' }}>
           <input value={hint} onChange={(e) => setHint(e.target.value)} placeholder="Indicaciones (opcional): «añade un ejemplo»" style={{ flex: 1, minWidth: 0, border: 0, background: 'none', outline: 'none', padding: 0, fontSize: 17 }} />

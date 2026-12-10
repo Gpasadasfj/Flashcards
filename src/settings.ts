@@ -17,6 +17,8 @@ export interface Settings {
   newPerDay: number
   apiKey: string
   model: ModelId
+  /** Modelo para «Generar con IA»; null = el mismo que en Ajustes. */
+  genModel: ModelId | null
   theme: Theme
   lastBackupAt: number | null
   /** Orden antiguo, común a todos los mazos: solo se usa en mazos que aún no tienen el suyo. */
@@ -30,6 +32,7 @@ export const DEFAULT_SETTINGS: Settings = {
   newPerDay: 20,
   apiKey: '',
   model: 'claude-haiku-5-5',
+  genModel: null,
   theme: 'auto',
   lastBackupAt: null,
   order: 'spaced',
