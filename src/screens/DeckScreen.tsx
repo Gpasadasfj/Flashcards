@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { db, STUDY_ORDERS } from '../db'
+import { db, isTest, STUDY_ORDERS } from '../db'
 import { countDeck, newStartedToday } from '../queue'
 import { isDue, isNew } from '../scheduler'
 import { useSettings } from '../settings'
@@ -145,7 +145,7 @@ export default function DeckScreen() {
                     <Link className="row" to={`/mazo/${deckId}/tarjeta/${c.id}`} style={{ paddingRight: 16 }}>
                       <span className="row-main">
                         <span className="row-title ellipsis">{plainPreview(c.front)}</span>
-                        <span className="row-sub15 ellipsis">{plainPreview(c.back)}</span>
+                        <span className="row-sub15 ellipsis">{isTest(c) ? `Test · ✓ ${plainPreview(c.back)}` : plainPreview(c.back)}</span>
                       </span>
                       <span style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 3 }}>
                         <span style={{ fontSize: 15, fontWeight: due || fresh ? 600 : 400, color: due ? 'var(--accent)' : fresh ? 'var(--orange-text)' : 'var(--label-2)', whiteSpace: 'nowrap' }}>

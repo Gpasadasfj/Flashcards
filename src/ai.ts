@@ -127,8 +127,21 @@ export interface CardContext {
   type: DeckType
   front: string
   back: string
+  /** Tarjeta tipo test: opciones, índice de la correcta y explicación. */
+  options?: string[]
+  correct?: number
+  explanation?: string
   /** Si el usuario aún no ha visto la respuesta, Claude no debe destriparla. */
   revealed: boolean
+}
+
+function cardXml(c: CardContext): string {
+  if (c.options?.length) {
+    const opts = c.options.map((o, i) => `<opcion${i === c.correct ? ' correcta="si"' : ''}>${o}</opcion>`).join('\n')
+    const why = c.explanation ? `\n<explicacion>\n${c.explanation}\n</explicacion>` : ''
+    return `<tarjeta mazo="${c.deckName}" tipo="test">\n<pregunta>\n${c.front}\n</pregunta>\n${opts}${why}\n</tarjeta>`
+  }
+  return `<tarjeta mazo="${c.deckName}" tipo="${c.type}">\n<anverso>\n${c.front}\n</anverso>\n<reverso>\n${c.back}\n</reverso>\n</tarjeta>`
 }
 
 export type ChatHistory = Anthropic.MessageParam[]
@@ -136,14 +149,14 @@ export type ChatHistory = Anthropic.MessageParam[]
 function chatSystem(c: CardContext): string {
   const spoiler = c.revealed
     ? ''
-    : '\n\nIMPORTANTE: el usuario todavía no ha visto la respuesta de la tarjeta. No la reveles ni la parafrasees; ayuda con pistas, preguntas guía o contexto. Solo dásela si te la pide expresamente.'
+    : '\n\nIMPORTANTE: el usuario todavía no ha visto la respuesta de la tarjeta. No la reveles ni la parafrasees (si es de tipo test, no digas qué opción es la correcta ni descartes opciones); ayuda con pistas, preguntas guía o contexto. Solo dásela si te la pide expresamente.'
   return (
     'Eres un tutor dentro de una app de flashcards. El usuario está repasando la tarjeta de abajo y te hace preguntas sobre ella. ' +
     'Responde en español, de forma breve y clara (normalmente 2-6 frases), como en un chat de móvil. ' +
     'No uses Markdown (ni negritas, ni títulos, ni listas con asteriscos); para código usa bloques con triple acento grave y `código en línea`. ' +
     'Si la tarjeta tiene un error, dilo.' +
     spoiler +
-    `\n\n<tarjeta mazo="${c.deckName}" tipo="${c.type}">\n<anverso>\n${c.front}\n</anverso>\n<reverso>\n${c.back}\n</reverso>\n</tarjeta>`
+    `\n\n${cardXml(c)}`
   )
 }
 

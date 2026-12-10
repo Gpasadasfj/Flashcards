@@ -48,6 +48,20 @@ export interface Card {
   lapses: number
   state: State
   last_review?: number
+  /** Sin valor = tarjeta normal (anverso y reverso). */
+  kind?: CardKind
+  /** Tarjeta tipo test: las 4 opciones. En `back` se guarda el texto de la correcta. */
+  options?: string[]
+  /** Índice de la opción correcta en `options`. */
+  correct?: number
+  /** Tarjeta tipo test: explicación opcional que se muestra al responder. */
+  explanation?: string
+}
+
+export type CardKind = 'basic' | 'test'
+
+export function isTest(card: Pick<Card, 'kind' | 'options'>): boolean {
+  return card.kind === 'test' && Array.isArray(card.options) && card.options.length > 0
 }
 
 export interface ReviewLog {

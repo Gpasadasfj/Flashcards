@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Rating, type Grade } from 'ts-fsrs'
-import { db, type Card, type Deck } from '../db'
+import { db, isTest, type Card, type Deck } from '../db'
 import { buildExtraQueue, buildQueue, getStreak, newStartedToday } from '../queue'
 import { GRADES, previewDue, reviewCard } from '../scheduler'
 import { getSettings, useSettings } from '../settings'
@@ -47,6 +47,8 @@ export default function Study() {
   const [batchSize, setBatchSize] = useState(5)
   const [index, setIndex] = useState(0)
   const [revealed, setRevealed] = useState(false)
+  /** Tarjetas test: índice de la opción elegida, o 'unknown' si se pulsó «No lo sé». */
+  const [picked, setPicked] = useState<number | 'unknown' | null>(null)
   const [tally, setTally] = useState<Tally>(EMPTY_TALLY)
   const [again, setAgain] = useState<string[]>([])
   const [startedAt, setStartedAt] = useState(Date.now())
@@ -94,6 +96,30 @@ export default function Study() {
   useEffect(() => {
     if (batchOver && !summary) finish()
   }, [batchOver, summary])
+  useEffect(() => {
+    if (!revealed) setPicked(null)
+  }, [revealed])
+  const test = card ? isTest(card) : false
+  // Las opciones salen desordenadas cada vez que sale la tarjeta.
+  const order = useMemo(() => {
+    const n = card?.options?.length ?? 0
+    const a = Array.from({ length: n }, (_, i) => i)
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[a[i], a[j]] = [a[j], a[i]]
+    }
+    return a
+  }, [card?.id, index, card?.options?.length])
+  const right = test && card !== null && picked === card.correct
+  const pick = useCallback(
+    (i: number | 'unknown') => {
+      if (revealed) return
+      setPicked(i)
+      setRevealed(true)
+    },
+    [revealed],
+  )
+
   // El chat de cada tarjeta se guarda: al volver a salir la tarjeta, sigue ahí.
   const chat = useLiveQuery(() => (card ? db.chats.get(card.id) : undefined), [card?.id])
   const live = useSettings()
@@ -122,6 +148,15 @@ export default function Study() {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (editing || chatOpen || !card || e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return
+      if (test) {
+        // Test: 1–4 eligen respuesta; después, Intro sigue si has fallado y 2–4 valoran si has acertado.
+        if (!revealed && ['1', '2', '3', '4'].includes(e.key) && order[Number(e.key) - 1] !== undefined) pick(order[Number(e.key) - 1])
+        else if (revealed && !right && (e.key === ' ' || e.key === 'Enter')) {
+          e.preventDefault()
+          rate(Rating.Again)
+        } else if (revealed && right && ['2', '3', '4'].includes(e.key)) rate(Number(e.key) as Grade)
+        return
+      }
       if (!revealed && (e.key === ' ' || e.key === 'Enter')) {
         e.preventDefault()
         setRevealed(true)
@@ -131,7 +166,7 @@ export default function Study() {
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [card, revealed, rate, editing, chatOpen])
+  }, [card, revealed, rate, editing, chatOpen, test, right, order, pick])
 
   if (!batch) return <div className="screen" />
 
@@ -179,21 +214,56 @@ export default function Study() {
           </span>
         )}
         <CardContent text={card.front} className="q" />
-        {revealed && (
-          <div className="answer reveal">
-            <CardContent text={card.back} />
-          </div>
+        {test ? (
+          <>
+            <div className="test-options" role="group" aria-label="Respuestas">
+              {order.map((i, pos) => {
+                const state = !revealed ? '' : i === card.correct ? 'correct' : i === picked ? 'wrong' : 'dim'
+                return (
+                  <button key={i} className={`test-option ${state}`} disabled={revealed || busy} onClick={() => pick(i)}>
+                    <span className="test-letter" aria-hidden="true">{state === 'correct' ? '✓' : state === 'wrong' ? '✕' : 'ABCD'[pos]}</span>
+                    <CardContent text={card.options![i]} />
+                  </button>
+                )
+              })}
+            </div>
+            {revealed && (
+              <div className="answer reveal">
+                <p className={`test-result ${right ? 'ok' : 'ko'}`}>
+                  {right ? '¡Correcto!' : picked === 'unknown' ? 'No la sabías: la correcta está en verde.' : 'Incorrecto: la correcta está en verde.'}
+                </p>
+                {card.explanation && <CardContent text={card.explanation} />}
+              </div>
+            )}
+          </>
+        ) : (
+          revealed && (
+            <div className="answer reveal">
+              <CardContent text={card.back} />
+            </div>
+          )
         )}
       </article>
 
       <div style={{ marginTop: 16, height: 64, flex: 'none' }}>
         {!revealed ? (
-          <button className="btn primary" style={{ height: 64, borderRadius: 16 }} onClick={() => setRevealed(true)} autoFocus>
-            Mostrar respuesta
+          test ? (
+            <button className="btn plain" style={{ height: 64, borderRadius: 16 }} onClick={() => pick('unknown')}>
+              No lo sé
+            </button>
+          ) : (
+            <button className="btn primary" style={{ height: 64, borderRadius: 16 }} onClick={() => setRevealed(true)} autoFocus>
+              Mostrar respuesta
+            </button>
+          )
+        ) : test && !right ? (
+          <button className="btn primary reveal" style={{ height: 64, borderRadius: 16, flexDirection: 'column', gap: 2 }} disabled={busy} onClick={() => rate(Rating.Again)} autoFocus>
+            Continuar
+            <span style={{ fontSize: 13, fontWeight: 500, opacity: 0.85 }}>Volverá a salir en {shortInterval(preview![Rating.Again] - now)}</span>
           </button>
         ) : (
-          <div className="grades reveal" role="group" aria-label="¿Cómo te ha ido?">
-            {GRADES.map((g) => (
+          <div className="grades reveal" role="group" aria-label="¿Cómo te ha ido?" style={test ? { gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' } : undefined}>
+            {GRADES.filter((g) => !test || g.grade !== Rating.Again).map((g) => (
               <button key={g.grade} className={`grade ${g.tone}`} disabled={busy} onClick={() => rate(g.grade)}>
                 <b>{g.label}</b>
                 <span>{shortInterval(preview![g.grade] - now)}</span>
@@ -218,10 +288,12 @@ export default function Study() {
           history={chatHistory}
           onHistory={(history) => saveChat(card, history)}
           onAppend={async (text) => {
-            // Respuesta + salto de línea + línea en blanco + texto del mensaje.
-            const back = `${card.back.trimEnd()}\n\n${text.trim()}`
-            await db.cards.update(card.id, { back })
-            setBatch((b) => b && b.map((c) => (c.id === card.id ? { ...c, back } : c)))
+            // Texto actual + salto de línea + línea en blanco + texto del mensaje.
+            // En las de test se añade a la explicación (el reverso es la opción correcta).
+            const join = (base = '') => (base.trim() ? `${base.trimEnd()}\n\n${text.trim()}` : text.trim())
+            const change = test ? { explanation: join(card.explanation) } : { back: join(card.back) }
+            await db.cards.update(card.id, change)
+            setBatch((b) => b && b.map((c) => (c.id === card.id ? { ...c, ...change } : c)))
           }}
           onClose={() => setChatOpen(false)}
         />

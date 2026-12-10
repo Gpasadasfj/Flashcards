@@ -332,3 +332,35 @@ a { color: var(--accent); }
 .picker-text { display: flex; flex-direction: column; min-width: 0; }
 .picker-hint { font-size: 13px; line-height: 17px; font-weight: 400; color: var(--label-2); }
 @media (prefers-reduced-motion: reduce) { .picker-menu { animation: none; } .picker-chevron { transition: none; } }
+
+/* ---------- Tarjetas tipo test ---------- */
+.test-edit { gap: 12px; cursor: default; padding-right: 16px; }
+.test-edit input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 0; font: inherit; font-size: 17px; color: var(--label); }
+.test-edit input.mono { font-family: ui-monospace, 'SF Mono', Menlo, monospace; font-size: 16px; }
+.test-radio {
+  flex: none; width: 30px; height: 30px; border-radius: 50%; border: 1.5px solid var(--sep); background: none;
+  font-size: 14px; font-weight: 600; color: var(--label-2); display: flex; align-items: center; justify-content: center; cursor: pointer;
+}
+.test-radio.on { background: #34C759; border-color: #34C759; color: #fff; }
+.test-options { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; }
+.test-option {
+  display: flex; align-items: flex-start; gap: 12px; width: 100%; padding: 12px 14px; text-align: left;
+  border-radius: 14px; border: 1.5px solid var(--sep); background: var(--surface); color: var(--label);
+  font: inherit; font-size: 17px; line-height: 22px; cursor: pointer; transition: transform 0.12s ease, background 0.2s, border-color 0.2s, opacity 0.2s;
+}
+.test-option:active:not(:disabled) { transform: scale(0.98); background: var(--surface-press); }
+.test-option:disabled { cursor: default; }
+.test-option .content { flex: 1; min-width: 0; }
+.test-letter {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--fill); color: var(--label-2);
+  font-size: 14px; font-weight: 700; display: flex; align-items: center; justify-content: center; margin-top: -2px;
+}
+.test-option.correct { border-color: #34C759; background: var(--good-bg); }
+.test-option.correct .test-letter { background: #34C759; color: #fff; }
+.test-option.wrong { border-color: var(--again-fg); background: var(--again-bg); }
+.test-option.wrong .test-letter { background: var(--again-fg); color: #fff; }
+.test-option.dim { opacity: 0.5; }
+.test-result { margin: 0; font-weight: 600; }
+.test-result.ok { color: var(--green-text); }
+.test-result.ko { color: var(--again-fg); }
+@media (prefers-reduced-motion: reduce) { .test-option { transition: none; } }

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
-import type { Card, Deck } from '../db'
+import { isTest, type Card, type Deck } from '../db'
 import { chatAboutCard, type ChatHistory } from '../ai'
 import { useSettings } from '../settings'
 import { CardContent, plainPreview } from './CardContent'
@@ -70,7 +70,7 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
     abortRef.current = ctrl
     try {
       const done = await chatAboutCard(
-        { apiKey: s.apiKey, model: s.model, history: next, signal: ctrl.signal, card: { deckName: deck.name, type: deck.type, front: card.front, back: card.back, revealed } },
+        { apiKey: s.apiKey, model: s.model, history: next, signal: ctrl.signal, card: { deckName: deck.name, type: deck.type, front: card.front, back: card.back, options: isTest(card) ? card.options : undefined, correct: card.correct, explanation: card.explanation, revealed } },
         setStreaming,
       )
       onHistory(done)
@@ -91,7 +91,7 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
 
   async function append(text: string) {
     await onAppend(text)
-    toast('Añadido a la respuesta de la tarjeta')
+    toast(isTest(card) ? 'Añadido a la explicación de la tarjeta' : 'Añadido a la respuesta de la tarjeta')
   }
 
   const transcript = history.map((m) => `${m.role === 'user' ? 'Tú' : 'Claude'}: ${textOf(m).trim()}`).join('\n\n')
@@ -144,7 +144,7 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
             {history.map((m, i) => {
               const text = textOf(m).trim()
               if (m.role === 'user') return <div key={i} className="bubble user">{text}</div>
-              const added = card.back.includes(text)
+              const added = (isTest(card) ? (card.explanation ?? '') : card.back).includes(text)
               return (
                 <div key={i} className="bubble-wrap">
                   <div className="bubble assistant">
@@ -155,7 +155,7 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
                       <Copy /> Copiar
                     </button>
                     <button className="chip small accent" disabled={added || streaming !== null} onClick={() => append(text)}>
-                      {added ? '✓ En la respuesta' : '+ Añadir a la respuesta'}
+                      {isTest(card) ? (added ? '✓ En la explicación' : '+ Añadir a la explicación') : added ? '✓ En la respuesta' : '+ Añadir a la respuesta'}
                     </button>
                   </div>
                 </div>
