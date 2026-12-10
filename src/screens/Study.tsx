@@ -235,6 +235,8 @@ export default function Study() {
             onDone={async () => {
               setEditing(false)
               const fresh = await db.cards.get(card.id)
+              // Si se ha borrado, la siguiente tarjeta ocupa su sitio y debe empezar con la respuesta oculta.
+              if (!fresh) setRevealed(false)
               setBatch((b) => {
                 if (!b) return b
                 if (!fresh) return b.filter((c) => c.id !== card.id)
