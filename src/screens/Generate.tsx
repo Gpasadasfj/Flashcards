@@ -22,10 +22,17 @@ interface Proposal {
   explanation?: string
 }
 
-const COST_HINT: Record<string, string> = {
-  'claude-haiku-5-5': 'menos de 1 céntimo',
-  'claude-sonnet-5-5': 'unos 3 céntimos',
-  'claude-opus-5-5': 'unos 6 céntimos',
+/** Céntimos aproximados por cada tanda de unas 20 tarjetas. */
+const COST_CENTS: Record<string, number> = {
+  'claude-haiku-5-5': 0.5,
+  'claude-sonnet-5-5': 3,
+  'claude-opus-5-5': 6,
+}
+
+/** Coste aproximado según el modelo y cuántas tarjetas se piden (Auto cuenta como unas 20). */
+function costHint(model: string, count: number): string {
+  const cents = (COST_CENTS[model] ?? 3) * Math.max(1, count / 20)
+  return cents < 1 ? 'menos de 1 céntimo' : `unos ${Math.round(cents)} céntimos`
 }
 
 export default function Generate() {
@@ -290,7 +297,7 @@ export default function Generate() {
         </div>
         <div className="row-sep" style={{ padding: '11px 16px', display: 'flex', flexDirection: 'column', gap: 9, position: 'relative' }}>
           <span>Número de tarjetas</span>
-          <Segmented label="Número de tarjetas" value={count} onChange={setCount} options={[{ value: 0, label: 'Auto' }, { value: 10, label: '10' }, { value: 20, label: '20' }, { value: 30, label: '30' }]} />
+          <Segmented label="Número de tarjetas" value={count} onChange={setCount} options={[{ value: 0, label: 'Auto' }, { value: 10, label: '10' }, { value: 20, label: '20' }, { value: 30, label: '30' }, { value: 50, label: '50' }, { value: 100, label: '100' }]} />
         </div>
         <Picker
           className="row-sep"
@@ -305,7 +312,7 @@ export default function Generate() {
           label="Modelo"
           ariaLabel="Modelo de Claude"
           value={model.id as ModelId}
-          options={MODELS.map((m) => ({ value: m.id as ModelId, label: m.label, hint: `${m.hint} · ${COST_HINT[m.id]}` }))}
+          options={MODELS.map((m) => ({ value: m.id as ModelId, label: m.label, hint: `${m.hint} · ${costHint(m.id, count)}` }))}
           onChange={(v) => setSetting('genModel', v)}
         />
         <label className="row row-sep" style={{ cursor: 'text' }}>
@@ -331,7 +338,7 @@ export default function Generate() {
             )}
           </button>
           <p className="bar-note">
-            Claude {model.label} con tu clave · {COST_HINT[model.id]}
+            Claude {model.label} con tu clave · {costHint(model.id, count)}{count >= 50 ? ' · tarda 1–3\u00A0min' : ''}
           </p>
         </div>
       </div>

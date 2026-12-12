@@ -121,7 +121,7 @@ export async function generateCards(o: GenerateOptions): Promise<GeneratedCard[]
   const { system, user } = buildPrompt(o)
   const base = {
     model: o.model,
-    max_tokens: 16000,
+    max_tokens: 64000,
     system,
     messages: [{ role: 'user' as const, content: user }],
     output_config: { format: jsonSchemaOutputFormat(SCHEMA) },
@@ -129,10 +129,11 @@ export async function generateCards(o: GenerateOptions): Promise<GeneratedCard[]
   try {
     const c = client(o.apiKey)
     // Opus y Sonnet admiten reintentar en otro modelo si rechazan la petición; Haiku no.
+    // En streaming: con 50 o 100 tarjetas la respuesta es larga y así no se corta por tiempo.
     const res =
       o.model === 'claude-haiku-5-5'
-        ? await c.messages.parse(base)
-        : await c.beta.messages.parse({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+        ? await c.messages.stream(base).finalMessage()
+        : await c.beta.messages.stream({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
     if (res.stop_reason === 'refusal') throw new Error('Claude no ha querido generar tarjetas con este texto. Prueba con otro texto.')
     if (res.stop_reason === 'max_tokens') throw new Error('El texto es demasiado largo para generarlo de una vez. Prueba con un trozo más corto.')
     const cards = res.parsed_output?.cards
@@ -147,17 +148,18 @@ async function generateTestCards(o: GenerateOptions): Promise<TestProposal[]> {
   const { system, user } = buildPrompt(o)
   const base = {
     model: o.model,
-    max_tokens: 16000,
+    max_tokens: 64000,
     system,
     messages: [{ role: 'user' as const, content: user }],
     output_config: { format: jsonSchemaOutputFormat(TEST_SCHEMA) },
   }
   try {
     const c = client(o.apiKey)
+    // En streaming: con 50 o 100 tarjetas la respuesta es larga y así no se corta por tiempo.
     const res =
       o.model === 'claude-haiku-5-5'
-        ? await c.messages.parse(base)
-        : await c.beta.messages.parse({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' })
+        ? await c.messages.stream(base).finalMessage()
+        : await c.beta.messages.stream({ ...base, betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default' }).finalMessage()
     if (res.stop_reason === 'refusal') throw new Error('Claude no ha querido generar tarjetas con este texto. Prueba con otro texto.')
     if (res.stop_reason === 'max_tokens') throw new Error('El texto es demasiado largo para generarlo de una vez. Prueba con un trozo más corto.')
     const cards = res.parsed_output?.cards
