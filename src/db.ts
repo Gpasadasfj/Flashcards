@@ -29,6 +29,8 @@ export interface Deck {
   createdAt: number
   /** Sin valor = repetición espaciada. */
   order?: StudyOrder
+  /** En pausa: no entra en el repaso diario de «Hoy» (se puede estudiar desde el mazo). */
+  paused?: boolean
 }
 
 /** Una tarjeta con su estado de repaso FSRS. Las fechas se guardan como milisegundos. */

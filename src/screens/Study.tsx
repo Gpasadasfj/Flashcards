@@ -30,8 +30,11 @@ interface Summary {
   nextDue: number | null
 }
 
+/** Un mazo concreto, o todos los que no están en pausa (repaso diario). */
 async function loadCards(deckId?: string): Promise<Card[]> {
-  return deckId ? db.cards.where('deckId').equals(deckId).toArray() : db.cards.toArray()
+  if (deckId) return db.cards.where('deckId').equals(deckId).toArray()
+  const paused = new Set((await db.decks.toArray()).filter((d) => d.paused).map((d) => d.id))
+  return (await db.cards.toArray()).filter((c) => !paused.has(c.deckId))
 }
 
 export default function Study() {

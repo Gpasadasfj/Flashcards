@@ -32,7 +32,9 @@ export default function Home() {
     counts: countDeck(byDeck.get(d.id) ?? [], newAvailable),
     score: deckScore(scores, (byDeck.get(d.id) ?? []).map((c) => c.id)),
   }))
-  const totals = countDeck(cards, newAvailable)
+  const paused = new Set(decks.filter((d) => d.paused).map((d) => d.id))
+  const activeCards = paused.size ? cards.filter((c) => !paused.has(c.deckId)) : cards
+  const totals = countDeck(activeCards, newAvailable)
   const todayTotal = totals.due + totals.newToday
 
   async function onImport(file: File) {
@@ -92,7 +94,7 @@ export default function Home() {
                 <p className="subtitle">
                   {totals.nextDue ? `Tu próximo repaso es ${nextReviewPhrase(totals.nextDue)}.` : 'Añade tarjetas a un mazo para empezar.'}
                 </p>
-                {cards.length > 0 && (
+                {activeCards.length > 0 && (
                   <button className="btn tinted" style={{ marginTop: 14 }} onClick={() => navigate('/estudiar?extra=1')}>
                     Seguir repasando
                   </button>
@@ -108,8 +110,9 @@ export default function Home() {
               const parts = []
               if (counts.due) parts.push(plural(counts.due, 'repaso', 'repasos'))
               if (counts.newToday) parts.push(plural(counts.newToday, 'nueva', 'nuevas'))
-              const sub =
-                counts.total === 0
+              const sub = deck.paused
+                ? 'En pausa'
+                : counts.total === 0
                   ? 'Sin tarjetas'
                   : parts.length
                     ? parts.join(' · ')
@@ -117,7 +120,7 @@ export default function Home() {
                       ? `Al día · próximo repaso ${nextReviewPhrase(counts.nextDue)}`
                       : 'Al día'
               return (
-                <Link key={deck.id} className="row" to={`/mazo/${deck.id}`} style={{ minHeight: 60 }}>
+                <Link key={deck.id} className={`row${deck.paused ? ' deck-paused' : ''}`} to={`/mazo/${deck.id}`} style={{ minHeight: 60 }}>
                   <DeckIcon type={deck.type} color={deck.color} />
                   <span className="row-main">
                     <span className="row-title ellipsis">{deck.name}</span>
@@ -128,7 +131,7 @@ export default function Home() {
                       {score.pct} %
                     </span>
                   )}
-                  {pending > 0 ? <span className="count tnum">{pending}</span> : counts.total > 0 ? <Check /> : null}
+                  {deck.paused ? null : pending > 0 ? <span className="count tnum">{pending}</span> : counts.total > 0 ? <Check /> : null}
                   <ChevronRight />
                 </Link>
               )

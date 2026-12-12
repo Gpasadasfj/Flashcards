@@ -368,3 +368,6 @@ a { color: var(--accent); }
 .gen-options li { display: flex; gap: 6px; }
 .gen-options li > span { flex: none; width: 12px; text-align: center; }
 .gen-options li.ok { color: var(--green-text); font-weight: 600; }
+
+/* Mazo en pausa (fuera del repaso diario) */
+.deck-paused .deck-icon, .deck-paused .row-title, .deck-paused .score { opacity: 0.5; }

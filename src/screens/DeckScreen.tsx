@@ -9,7 +9,7 @@ import { dueLabel } from '../format'
 import { ChevronLeft, More, Plus, Search, Sparkles } from '../components/Icons'
 import { plainPreview } from '../components/CardContent'
 import { deckScore, scoreCards, scoreTone } from '../score'
-import { ActionSheet } from '../components/ui'
+import { ActionSheet, Switch } from '../components/ui'
 import { Picker } from '../components/Picker'
 
 export default function DeckScreen() {
@@ -121,6 +121,13 @@ export default function DeckScreen() {
             options={STUDY_ORDERS.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
             onChange={(v) => db.decks.update(deckId, { order: v })}
           />
+          <div className="row row-sep" style={{ cursor: 'default', paddingRight: 16 }}>
+            <span className="row-main">
+              <span id="daily" className="row-title">En el repaso diario</span>
+              <span className="row-sub">{deck.paused ? 'En pausa: solo lo estudias desde aquí' : 'Sus tarjetas entran en «Hoy»'}</span>
+            </span>
+            <Switch checked={!deck.paused} onChange={(on) => db.decks.update(deckId, { paused: on ? undefined : true })} labelledBy="daily" />
+          </div>
         </div>
       )}
 
