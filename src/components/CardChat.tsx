@@ -34,8 +34,10 @@ function textOf(m: ChatHistory[number]): string {
   return m.content.map((b) => (b.type === 'text' ? b.text : '')).join('')
 }
 
-export function CardChat({ card, deck, revealed, history, onHistory, onAppend, onClose }: {
+export function CardChat({ card, deck, revealed, flipped = false, history, onHistory, onAppend, onClose }: {
   card: Card
+  /** La tarjeta se está estudiando al revés (se ve el reverso y se responde con el anverso). */
+  flipped?: boolean
   deck: Deck
   revealed: boolean
   history: ChatHistory
@@ -70,7 +72,7 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
     abortRef.current = ctrl
     try {
       const done = await chatAboutCard(
-        { apiKey: s.apiKey, model: s.model, history: next, signal: ctrl.signal, card: { deckName: deck.name, type: deck.type, front: card.front, back: card.back, options: isTest(card) ? card.options : undefined, correct: card.correct, explanation: card.explanation, revealed } },
+        { apiKey: s.apiKey, model: s.model, history: next, signal: ctrl.signal, card: { deckName: deck.name, type: deck.type, front: flipped ? card.back : card.front, back: flipped ? card.front : card.back, options: isTest(card) ? card.options : undefined, correct: card.correct, explanation: card.explanation, revealed } },
         setStreaming,
       )
       onHistory(done)
@@ -122,7 +124,7 @@ export function CardChat({ card, deck, revealed, history, onHistory, onAppend, o
 
       <div className="chat-context">
         <span className="chat-context-label">Sobre la tarjeta</span>
-        <span className="chat-context-text">{plainPreview(card.front)}</span>
+        <span className="chat-context-text">{plainPreview(flipped ? card.back : card.front)}</span>
         {!revealed && <span className="chat-context-note">Aún no has visto la respuesta: Claude te dará pistas sin desvelarla.</span>}
       </div>
 

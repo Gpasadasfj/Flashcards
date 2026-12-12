@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
-import { db, isTest, STUDY_ORDERS } from '../db'
+import { CARD_SIDES, db, isTest, STUDY_ORDERS } from '../db'
 import { countDeck, newStartedToday } from '../queue'
 import { isDue, isNew } from '../scheduler'
 import { useSettings } from '../settings'
@@ -131,6 +131,14 @@ export default function DeckScreen() {
             value={order}
             options={STUDY_ORDERS.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
             onChange={(v) => db.decks.update(deckId, { order: v })}
+          />
+          <Picker
+            className="row-sep"
+            label="Mostrar"
+            ariaLabel="Qué cara sale primero al estudiar"
+            value={deck.side ?? 'front'}
+            options={CARD_SIDES.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
+            onChange={(v) => db.decks.update(deckId, { side: v === 'front' ? undefined : v })}
           />
           {folders.length > 0 && (
             <Picker

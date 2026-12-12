@@ -115,6 +115,12 @@ export default function Study() {
     }
     return a
   }, [card?.id, index, card?.options?.length])
+  // Qué cara sale como pregunta, según el mazo; en aleatorio se sortea cada vez que sale la tarjeta.
+  const flipped = useMemo(() => {
+    if (!card || test) return false
+    const side = decks.get(card.deckId)?.side
+    return side === 'back' || (side === 'random' && Math.random() < 0.5)
+  }, [card?.id, index, test, decks])
   const right = test && card !== null && picked === card.correct
   const pick = useCallback(
     (i: number | 'unknown') => {
@@ -218,7 +224,7 @@ export default function Study() {
             )}
           </span>
         )}
-        <CardContent text={card.front} className="q" />
+        <CardContent text={flipped ? card.back : card.front} className="q" />
         {test ? (
           <>
             <div className="test-options" role="group" aria-label="Respuestas">
@@ -244,7 +250,7 @@ export default function Study() {
         ) : (
           revealed && (
             <div className="answer reveal">
-              <CardContent text={card.back} />
+              <CardContent text={flipped ? card.front : card.back} />
             </div>
           )
         )}
@@ -290,6 +296,7 @@ export default function Study() {
           card={card}
           deck={deck}
           revealed={revealed}
+          flipped={flipped}
           history={chatHistory}
           onHistory={(history) => saveChat(card, history)}
           onAppend={async (text) => {

@@ -21,6 +21,15 @@ export const STUDY_ORDERS: { id: StudyOrder; label: string; hint: string }[] = [
   { id: 'random', label: 'Aleatorio', hint: 'Mezcladas al azar en cada tanda' },
 ]
 
+/** Qué cara sale como pregunta al estudiar. */
+export type CardSide = 'front' | 'back' | 'random'
+
+export const CARD_SIDES: { id: CardSide; label: string; hint: string }[] = [
+  { id: 'front', label: 'Anverso → reverso', hint: 'Ves el anverso y respondes con el reverso' },
+  { id: 'back', label: 'Reverso → anverso', hint: 'Ves el reverso y respondes con el anverso' },
+  { id: 'random', label: 'Aleatorio', hint: 'Cada vez, una de las dos caras al azar' },
+]
+
 export interface Deck {
   id: string
   name: string
@@ -31,6 +40,8 @@ export interface Deck {
   order?: StudyOrder
   /** En pausa: no entra en el repaso diario de «Hoy» (se puede estudiar desde el mazo). */
   paused?: boolean
+  /** Sin valor = anverso → reverso. Las tarjetas test salen siempre con la pregunta. */
+  side?: CardSide
   /** Carpeta en la que está; sin valor = en la pantalla de inicio. */
   folderId?: string
 }
