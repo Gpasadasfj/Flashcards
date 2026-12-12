@@ -111,10 +111,11 @@ function arrangeByDeck(reviews: Card[], fresh: Card[], order: OrderOf, scores?: 
  */
 export function buildQueue(cards: Card[], newAvailable: number, exclude: Set<string> = new Set(), now = Date.now(), order: OrderOf = 'spaced', scores?: Scores): Card[] {
   const reviews = cards.filter((c) => !exclude.has(c.id) && isDue(c, now))
-  const fresh = cards
-    .filter((c) => !exclude.has(c.id) && isNew(c))
-    .sort((a, b) => a.createdAt - b.createdAt)
-    .slice(0, Math.max(0, newAvailable))
+  const orderOf = typeof order === 'string' ? () => order : order
+  // Qué nuevas entran hoy: las más antiguas, salvo en los mazos en aleatorio, que las sacan al azar.
+  const pool = cards.filter((c) => !exclude.has(c.id) && isNew(c)).sort((a, b) => a.createdAt - b.createdAt)
+  const key = new Map(pool.map((c, i) => [c.id, orderOf(c.deckId) === 'random' ? Math.random() : i / pool.length]))
+  const fresh = pool.sort((a, b) => key.get(a.id)! - key.get(b.id)!).slice(0, Math.max(0, newAvailable))
   return arrangeByDeck(reviews, fresh, order, scores)
 }
 

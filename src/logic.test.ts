@@ -105,6 +105,17 @@ describe('orden y repaso extra', () => {
     expect([...rnd].sort()).toEqual(seq)
   })
 
+  it('en aleatorio las nuevas del día salen al azar, no siempre las más antiguas', async () => {
+    const { buildQueue } = await import('./queue')
+    const { makeCard } = await import('./scheduler')
+    const now = Date.now()
+    const cards = Array.from({ length: 40 }, (_, i) => makeCard('d', `f${i}`, 'b', now - 1000 * (40 - i)))
+    const firstFive = (order: 'spaced' | 'random') => buildQueue(cards, 5, undefined, now, order).map((c) => c.front).sort().join()
+    expect(firstFive('spaced')).toBe(['f0', 'f1', 'f2', 'f3', 'f4'].join())
+    const draws = new Set(Array.from({ length: 10 }, () => firstFive('random')))
+    expect(draws.size).toBeGreaterThan(1)
+  })
+
   it('el repaso extra incluye tarjetas que aún no tocaban y deja al final las vistas hoy', async () => {
     const { buildExtraQueue } = await import('./queue')
     const { makeCard } = await import('./scheduler')
