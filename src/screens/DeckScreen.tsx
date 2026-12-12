@@ -11,6 +11,7 @@ import { plainPreview } from '../components/CardContent'
 import { deckScore, scoreCards, scoreTone } from '../score'
 import { ActionSheet, Switch } from '../components/ui'
 import { Picker } from '../components/Picker'
+import { pathOf } from '../folders'
 
 export default function DeckScreen() {
   const { deckId = '' } = useParams()
@@ -20,6 +21,7 @@ export default function DeckScreen() {
   const [menu, setMenu] = useState(false)
   const deck = useLiveQuery(async () => (await db.decks.get(deckId)) ?? null, [deckId])
   const cards = useLiveQuery(() => db.cards.where('deckId').equals(deckId).toArray(), [deckId])
+  const folders = useLiveQuery(() => db.folders.toArray(), [])
   const startedToday = useLiveQuery(() => newStartedToday(), [cards]) ?? 0
   const logs = useLiveQuery(() => (cards ? db.logs.where('cardId').anyOf(cards.map((c) => c.id)).toArray() : []), [cards])
   const scores = useMemo(() => scoreCards(logs ?? [], settings.scoreWindow), [logs, settings.scoreWindow])
@@ -41,7 +43,16 @@ export default function DeckScreen() {
       </div>
     )
   }
-  if (!deck || !cards) return <div className="screen" />
+  if (!deck || !cards || !folders) return <div className="screen" />
+
+  const folder = folders.find((f) => f.id === deck.folderId)
+  const back = folder ? `/carpeta/${folder.id}` : '/'
+  const folderOptions = [
+    { value: '', label: 'Ninguna', hint: 'En la pantalla de inicio' },
+    ...folders
+      .map((f) => ({ value: f.id, label: f.name, hint: pathOf(folders, f.id).map((x) => x.name).join(' › ') }))
+      .sort((a, b) => a.hint.localeCompare(b.hint, 'es', { numeric: true, sensitivity: 'base' })),
+  ]
 
   const counts = countDeck(cards, Math.max(0, settings.newPerDay - startedToday), now)
   const pending = counts.due + counts.newToday
@@ -58,13 +69,13 @@ export default function DeckScreen() {
       await db.logs.where('deckId').equals(deckId).delete()
       await db.decks.delete(deckId)
     })
-    navigate('/', { replace: true })
+    navigate(back, { replace: true })
   }
 
   return (
     <div className="screen">
       <div className="navbar">
-        <Link className="navlink back" to="/"><ChevronLeft />Hoy</Link>
+        <Link className="navlink back" to={back}><ChevronLeft />{folder ? folder.name : 'Hoy'}</Link>
         <button className="iconbtn" aria-label="Más opciones del mazo" style={{ marginRight: -8 }} onClick={() => setMenu(true)}>
           <More />
         </button>
@@ -121,6 +132,16 @@ export default function DeckScreen() {
             options={STUDY_ORDERS.map((o) => ({ value: o.id, label: o.label, hint: o.hint }))}
             onChange={(v) => db.decks.update(deckId, { order: v })}
           />
+          {folders.length > 0 && (
+            <Picker
+              className="row-sep"
+              label="Carpeta"
+              ariaLabel="Carpeta del mazo"
+              value={deck.folderId ?? ''}
+              options={folderOptions}
+              onChange={(v) => db.decks.update(deckId, { folderId: v || undefined })}
+            />
+          )}
           <div className="row row-sep" style={{ cursor: 'default', paddingRight: 16 }}>
             <span className="row-main">
               <span id="daily" className="row-title">En el repaso diario</span>

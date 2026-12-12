@@ -1,14 +1,16 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo, useRef } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
-import { db, type Card } from '../db'
+import { db } from '../db'
 import { countDeck, getStreak, newStartedToday } from '../queue'
 import { useSettings } from '../settings'
 import { estimateMinutes, longDate, nextReviewPhrase, plural } from '../format'
 import { importFile } from '../backup'
-import { deckScore, scoreCards, scoreTone } from '../score'
-import { Check, ChevronRight, DeckIcon, Download, Flame, Gear, PlusCircle } from '../components/Icons'
-import { useToast } from '../components/ui'
+import { scoreCards } from '../score'
+import { createFolder } from '../folders'
+import { DeckList } from '../components/DeckList'
+import { Download, Flame, FolderPlus, Gear, PlusCircle } from '../components/Icons'
+import { NameSheet, useToast } from '../components/ui'
 
 export default function Home() {
   const navigate = useNavigate()
@@ -17,21 +19,16 @@ export default function Home() {
   const fileRef = useRef<HTMLInputElement>(null)
   const decks = useLiveQuery(() => db.decks.orderBy('createdAt').toArray(), [])
   const cards = useLiveQuery(() => db.cards.toArray(), [])
+  const folders = useLiveQuery(() => db.folders.toArray(), [])
+  const [newFolder, setNewFolder] = useState(false)
   const startedToday = useLiveQuery(() => newStartedToday(), [cards]) ?? 0
   const streak = useLiveQuery(() => getStreak(), [cards]) ?? 0
   const logs = useLiveQuery(() => db.logs.toArray(), [cards])
   const scores = useMemo(() => scoreCards(logs ?? [], settings.scoreWindow), [logs, settings.scoreWindow])
 
-  if (!decks || !cards) return <div className="screen" />
+  if (!decks || !cards || !folders) return <div className="screen" />
 
   const newAvailable = Math.max(0, settings.newPerDay - startedToday)
-  const byDeck = new Map<string, Card[]>()
-  for (const c of cards) byDeck.set(c.deckId, [...(byDeck.get(c.deckId) ?? []), c])
-  const rows = decks.map((d) => ({
-    deck: d,
-    counts: countDeck(byDeck.get(d.id) ?? [], newAvailable),
-    score: deckScore(scores, (byDeck.get(d.id) ?? []).map((c) => c.id)),
-  }))
   const paused = new Set(decks.filter((d) => d.paused).map((d) => d.id))
   const activeCards = paused.size ? cards.filter((c) => !paused.has(c.deckId)) : cards
   const totals = countDeck(activeCards, newAvailable)
@@ -65,7 +62,7 @@ export default function Home() {
       <h1 className="large-title">Hoy</h1>
       <p className="subtitle">{longDate()}</p>
 
-      {decks.length === 0 ? (
+      {decks.length === 0 && folders.length === 0 ? (
         <div className="empty">
           <h2>Crea tu primer mazo</h2>
           <p>Un mazo agrupa tarjetas de un tema: un idioma, una asignatura, un lenguaje de programación…</p>
@@ -104,40 +101,15 @@ export default function Home() {
           </section>
 
           <h2 className="section-title">Mazos</h2>
-          <nav aria-label="Mazos" className="group" style={{ ['--sep-inset' as string]: '60px' }}>
-            {rows.map(({ deck, counts, score }) => {
-              const pending = counts.due + counts.newToday
-              const parts = []
-              if (counts.due) parts.push(plural(counts.due, 'repaso', 'repasos'))
-              if (counts.newToday) parts.push(plural(counts.newToday, 'nueva', 'nuevas'))
-              const sub = deck.paused
-                ? 'En pausa'
-                : counts.total === 0
-                  ? 'Sin tarjetas'
-                  : parts.length
-                    ? parts.join(' · ')
-                    : counts.nextDue
-                      ? `Al día · próximo repaso ${nextReviewPhrase(counts.nextDue)}`
-                      : 'Al día'
-              return (
-                <Link key={deck.id} className={`row${deck.paused ? ' deck-paused' : ''}`} to={`/mazo/${deck.id}`} style={{ minHeight: 60 }}>
-                  <DeckIcon type={deck.type} color={deck.color} />
-                  <span className="row-main">
-                    <span className="row-title ellipsis">{deck.name}</span>
-                    <span className="row-sub">{sub}</span>
-                  </span>
-                  {score && (
-                    <span className={`score ${scoreTone(score.pct)} tnum`} aria-label={`Puntuación del mazo: ${score.pct} %`}>
-                      {score.pct} %
-                    </span>
-                  )}
-                  {deck.paused ? null : pending > 0 ? <span className="count tnum">{pending}</span> : counts.total > 0 ? <Check /> : null}
-                  <ChevronRight />
-                </Link>
-              )
-            })}
-          </nav>
+          <DeckList folders={folders} decks={decks} cards={cards} scores={scores} newAvailable={newAvailable} />
         </>
+      )}
+
+      {newFolder && (
+        <NameSheet title="Nueva carpeta" confirm="Crear" placeholder="Por ejemplo: Programación" onClose={() => setNewFolder(false)} onSubmit={async (name) => {
+          await createFolder(name)
+          toast(`Carpeta «${name}» creada`)
+        }} />
       )}
 
       <div className="bottom-bar toolbar">
@@ -146,6 +118,10 @@ export default function Home() {
             <PlusCircle />
             Nuevo mazo
           </Link>
+          <button className="navlink" style={{ gap: 6 }} onClick={() => setNewFolder(true)}>
+            <FolderPlus />
+            Carpeta
+          </button>
           <button className="navlink" style={{ gap: 6 }} onClick={() => fileRef.current?.click()}>
             <Download />
             Importar

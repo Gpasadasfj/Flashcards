@@ -69,6 +69,49 @@ export function ActionSheet({ title, actions, onClose }: { title?: string; actio
   )
 }
 
+/** Hoja para escribir un nombre (crear o renombrar una carpeta). */
+export function NameSheet({ title, initial = '', confirm, placeholder, onSubmit, onClose }: { title: string; initial?: string; confirm: string; placeholder?: string; onSubmit: (name: string) => void; onClose: () => void }) {
+  const [name, setName] = useState(initial)
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose()
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [onClose])
+  const trimmed = name.trim()
+  return (
+    <div className="scrim scrim-top" onClick={onClose}>
+      <form
+        className="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={title}
+        onClick={(e) => e.stopPropagation()}
+        onSubmit={(e) => {
+          e.preventDefault()
+          if (!trimmed) return
+          onClose()
+          onSubmit(trimmed)
+        }}
+      >
+        <div className="group name-sheet">
+          <div className="sheet-title">{title}</div>
+          <div className="field" style={{ margin: '0 12px 12px', background: 'var(--fill)' }}>
+            <input aria-label="Nombre" value={name} onChange={(e) => setName(e.target.value)} placeholder={placeholder} autoFocus enterKeyHint="done" maxLength={80} />
+          </div>
+        </div>
+        <div className="group" style={{ display: 'grid', gridTemplateColumns: '1fr 1fr' }}>
+          <button type="button" className="row cancel" onClick={onClose}>
+            Cancelar
+          </button>
+          <button type="submit" className="row" style={{ fontWeight: 600, borderLeft: '1px solid var(--sep)' }} disabled={!trimmed}>
+            {confirm}
+          </button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
 const ToastCtx = createContext<(msg: string) => void>(() => {})
 
 export function ToastProvider({ children }: { children: ReactNode }) {

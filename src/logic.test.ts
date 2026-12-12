@@ -203,3 +203,26 @@ describe('preguntas de test generadas', () => {
     expect(normalizeTestCard(ok)).not.toBeNull()
   })
 })
+
+describe('carpetas', () => {
+  const f = (id: string, parentId?: string) => ({ id, name: id, parentId, createdAt: 0 })
+  const d = (id: string, folderId?: string) => ({ id, name: id, type: 'qa' as const, color: '#000', createdAt: 0, folderId })
+  const folders = [f('A'), f('B', 'A'), f('C', 'B'), f('D')]
+
+  it('cuenta los mazos de las subcarpetas y calcula la ruta', async () => {
+    const { decksIn, pathOf } = await import('./folders')
+    const decks = [d('x', 'A'), d('y', 'C'), d('z', 'D'), d('w')]
+    expect(decksIn(folders, decks, 'A').map((x) => x.id)).toEqual(['x', 'y'])
+    expect(pathOf(folders, 'C').map((x) => x.id)).toEqual(['A', 'B', 'C'])
+  })
+
+  it('no deja meter una carpeta dentro de sí misma ni de sus subcarpetas', async () => {
+    const { canMove } = await import('./folders')
+    const decks = [d('x', 'A')]
+    expect(canMove({ kind: 'folder', id: 'A' }, 'C', folders, decks)).toBe(false)
+    expect(canMove({ kind: 'folder', id: 'A' }, 'A', folders, decks)).toBe(false)
+    expect(canMove({ kind: 'folder', id: 'C' }, 'D', folders, decks)).toBe(true)
+    expect(canMove({ kind: 'deck', id: 'x' }, 'A', folders, decks)).toBe(false)
+    expect(canMove({ kind: 'deck', id: 'x' }, undefined, folders, decks)).toBe(true)
+  })
+})

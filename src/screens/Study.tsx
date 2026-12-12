@@ -3,6 +3,7 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Rating, type Grade } from 'ts-fsrs'
 import { db, isTest, type Card, type Deck } from '../db'
+import { decksIn } from '../folders'
 import { buildExtraQueue, buildQueue, getStreak, newStartedToday } from '../queue'
 import { GRADES, previewDue, reviewCard } from '../scheduler'
 import { getSettings, useSettings } from '../settings'
@@ -30,20 +31,21 @@ interface Summary {
   nextDue: number | null
 }
 
-/** Un mazo concreto, o todos los que no están en pausa (repaso diario). */
-async function loadCards(deckId?: string): Promise<Card[]> {
+/** Un mazo concreto, los de una carpeta (con sus subcarpetas) o todos; en carpeta y repaso diario, sin los mazos en pausa. */
+async function loadCards(deckId?: string, folderId?: string): Promise<Card[]> {
   if (deckId) return db.cards.where('deckId').equals(deckId).toArray()
-  const paused = new Set((await db.decks.toArray()).filter((d) => d.paused).map((d) => d.id))
-  return (await db.cards.toArray()).filter((c) => !paused.has(c.deckId))
+  const decks = (await db.decks.toArray()).filter((d) => !d.paused)
+  const ids = new Set((folderId ? decksIn(await db.folders.toArray(), decks, folderId) : decks).map((d) => d.id))
+  return (await db.cards.toArray()).filter((c) => ids.has(c.deckId))
 }
 
 export default function Study() {
-  const { deckId } = useParams()
+  const { deckId, folderId } = useParams()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
   // Repaso extra: seguir estudiando cuando ya no queda nada para hoy.
   const extra = params.get('extra') === '1'
-  const exit = useCallback(() => navigate(deckId ? `/mazo/${deckId}` : '/', { replace: true }), [navigate, deckId])
+  const exit = useCallback(() => navigate(deckId ? `/mazo/${deckId}` : folderId ? `/carpeta/${folderId}` : '/', { replace: true }), [navigate, deckId, folderId])
 
   const [decks, setDecks] = useState<Map<string, Deck>>(new Map())
   const [batch, setBatch] = useState<Card[] | null>(null)
@@ -61,7 +63,7 @@ export default function Study() {
   const [busy, setBusy] = useState(false)
 
   const startBatch = useCallback(async () => {
-    const [settings, cards, started, allDecks] = await Promise.all([getSettings(), loadCards(deckId), newStartedToday(), db.decks.toArray()])
+    const [settings, cards, started, allDecks] = await Promise.all([getSettings(), loadCards(deckId, folderId), newStartedToday(), db.decks.toArray()])
     const deckMap = new Map(allDecks.map((d) => [d.id, d]))
     const orderOf = (id: string) => deckMap.get(id)?.order ?? settings.order
     const logs = await db.logs.where('cardId').anyOf(cards.map((c) => c.id)).toArray()
@@ -80,10 +82,10 @@ export default function Study() {
     setStartedAt(Date.now())
     setSummary(null)
     if (queue.length === 0) await finish()
-  }, [deckId, extra])
+  }, [deckId, folderId, extra])
 
   async function finish() {
-    const [settings, cards, started, streak] = await Promise.all([getSettings(), loadCards(deckId), newStartedToday(), getStreak()])
+    const [settings, cards, started, streak] = await Promise.all([getSettings(), loadCards(deckId, folderId), newStartedToday(), getStreak()])
     const remaining = (extra ? buildExtraQueue(cards) : buildQueue(cards, Math.max(0, settings.newPerDay - started))).length
     const future = cards.filter((c) => c.reps > 0).map((c) => c.due).sort((a, b) => a - b)
     setSummary({ remaining, extraAvailable: buildExtraQueue(cards).length > 0, streak, nextDue: future.find((d) => d > Date.now()) ?? null })

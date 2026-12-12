@@ -8,6 +8,7 @@ import DeckForm from './screens/DeckForm'
 import Editor from './screens/Editor'
 import Generate from './screens/Generate'
 import Study from './screens/Study'
+import FolderScreen from './screens/FolderScreen'
 import SettingsScreen from './screens/Settings'
 import ApiKeyScreen from './screens/ApiKey'
 
@@ -36,7 +37,9 @@ export default function App() {
           <Route path="/mazo/:deckId/tarjeta/nueva" element={<Editor />} />
           <Route path="/mazo/:deckId/tarjeta/:cardId" element={<Editor />} />
           <Route path="/mazo/:deckId/generar" element={<Generate />} />
+          <Route path="/carpeta/:folderId" element={<FolderScreen />} />
           <Route path="/estudiar" element={<Study />} />
+          <Route path="/estudiar/carpeta/:folderId" element={<Study />} />
           <Route path="/estudiar/:deckId" element={<Study />} />
           <Route path="/ajustes" element={<SettingsScreen />} />
           <Route path="/ajustes/clave" element={<ApiKeyScreen />} />

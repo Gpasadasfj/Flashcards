@@ -1,4 +1,4 @@
-import { db, DECK_COLORS, newId, type Card, type ChatRecord, type Deck, type ReviewLog } from './db'
+import { db, DECK_COLORS, newId, type Card, type ChatRecord, type Deck, type Folder, type ReviewLog } from './db'
 import { makeCard } from './scheduler'
 import { setSetting } from './settings'
 
@@ -11,6 +11,8 @@ interface Backup {
   logs: ReviewLog[]
   /** Desde la versión con chat; las copias anteriores no lo traen. */
   chats?: ChatRecord[]
+  /** Desde la versión con carpetas. */
+  folders?: Folder[]
 }
 
 /** Exporta todo (menos la clave de la API) y lo comparte o descarga como archivo. */
@@ -23,6 +25,7 @@ export async function exportBackup(): Promise<'shared' | 'downloaded' | 'cancell
     cards: await db.cards.toArray(),
     logs: await db.logs.toArray(),
     chats: await db.chats.toArray(),
+    folders: await db.folders.toArray(),
   }
   const date = new Date().toISOString().slice(0, 10)
   const file = new File([JSON.stringify(data)], `flashcards-${date}.json`, { type: 'application/json' })
@@ -75,8 +78,9 @@ async function importBackup(text: string): Promise<string> {
     throw new Error('El archivo no es una copia válida')
   }
   if (data.app !== 'flashcards' || !Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error('El archivo no es una copia de esta app')
-  await db.transaction('rw', db.decks, db.cards, db.logs, db.chats, async () => {
+  await db.transaction('rw', [db.decks, db.cards, db.logs, db.chats, db.folders], async () => {
     if (Array.isArray(data.chats)) await db.chats.bulkPut(data.chats)
+    if (Array.isArray(data.folders)) await db.folders.bulkPut(data.folders)
     await db.decks.bulkPut(data.decks)
     await db.cards.bulkPut(data.cards)
     if (Array.isArray(data.logs) && data.logs.length) {
@@ -131,7 +135,7 @@ function splitLine(line: string, sep: string): string[] {
 }
 
 export async function deleteAllData(): Promise<void> {
-  await db.transaction('rw', db.decks, db.cards, db.logs, db.settings, db.chats, async () => {
-    await Promise.all([db.decks.clear(), db.cards.clear(), db.logs.clear(), db.settings.clear(), db.chats.clear()])
+  await db.transaction('rw', [db.decks, db.cards, db.logs, db.settings, db.chats, db.folders], async () => {
+    await Promise.all([db.decks.clear(), db.cards.clear(), db.logs.clear(), db.settings.clear(), db.chats.clear(), db.folders.clear()])
   })
 }

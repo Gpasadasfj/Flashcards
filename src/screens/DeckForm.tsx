@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useEffect, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { db, DECK_COLORS, DECK_TYPES, newId, STUDY_ORDERS, type DeckType, type StudyOrder } from '../db'
 import { useSettings } from '../settings'
 import { DeckGlyph } from '../components/Icons'
@@ -9,6 +9,8 @@ import { DeckGlyph } from '../components/Icons'
 export default function DeckForm() {
   const { deckId } = useParams()
   const navigate = useNavigate()
+  // Mazo nuevo creado desde una carpeta.
+  const folderId = useSearchParams()[0].get('carpeta') ?? undefined
   const existing = useLiveQuery(() => (deckId ? db.decks.get(deckId) : undefined), [deckId])
   const deckCount = useLiveQuery(() => db.decks.count(), []) ?? 0
   const [name, setName] = useState('')
@@ -27,7 +29,7 @@ export default function DeckForm() {
   }, [existing, settings.order])
 
   const chosenColor = color ?? DECK_COLORS[deckCount % DECK_COLORS.length]
-  const back = deckId ? `/mazo/${deckId}` : '/'
+  const back = deckId ? `/mazo/${deckId}` : folderId ? `/carpeta/${folderId}` : '/'
 
   async function save() {
     const trimmed = name.trim()
@@ -37,7 +39,7 @@ export default function DeckForm() {
       navigate(back, { replace: true })
     } else {
       const id = newId()
-      await db.decks.add({ id, name: trimmed, type, color: chosenColor, order, createdAt: Date.now() })
+      await db.decks.add({ id, name: trimmed, type, color: chosenColor, order, folderId, createdAt: Date.now() })
       navigate(`/mazo/${id}`, { replace: true })
     }
   }

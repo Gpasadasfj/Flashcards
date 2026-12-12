@@ -371,3 +371,27 @@ a { color: var(--accent); }
 
 /* Mazo en pausa (fuera del repaso diario) */
 .deck-paused .deck-icon, .deck-paused .row-title, .deck-paused .score { opacity: 0.5; }
+
+/* ---------- Carpetas y arrastrar ---------- */
+.folder-icon { background: #8E8E93; border-radius: 9px; }
+.draggable { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+.deck-list.is-dragging .row { transition: background 0.15s; }
+.row.dragged { opacity: 0.35; }
+.row.drop-over { background: var(--accent-soft); }
+.row.drop-over .folder-icon { background: var(--accent); }
+.drag-ghost {
+  position: fixed; left: 0; top: 0; z-index: 80; pointer-events: none; margin: -22px 0 0 -40px;
+  max-width: 70vw; padding: 10px 14px; border-radius: 12px; background: var(--surface); color: var(--label);
+  font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.12);
+}
+.drop-out {
+  position: fixed; z-index: 75; left: 16px; right: 16px; top: calc(env(safe-area-inset-top) + 8px); max-width: 528px; margin: 0 auto;
+  padding: 16px; border-radius: 14px; border: 2px dashed var(--accent); background: var(--surface); color: var(--accent);
+  text-align: center; font-size: 16px; font-weight: 600; animation: fade 0.15s ease-out;
+}
+.drop-out.drop-over { background: var(--accent); color: #fff; border-style: solid; }
+/* Arriba, para que el teclado del iPhone no la tape. */
+.scrim-top { align-items: flex-start; padding-top: calc(env(safe-area-inset-top) + 48px); }
+.scrim-top .sheet { padding-bottom: 8px; }
+.sheet button.row:disabled { color: var(--label-3); cursor: default; }

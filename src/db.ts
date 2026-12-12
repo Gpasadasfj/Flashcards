@@ -31,6 +31,17 @@ export interface Deck {
   order?: StudyOrder
   /** En pausa: no entra en el repaso diario de «Hoy» (se puede estudiar desde el mazo). */
   paused?: boolean
+  /** Carpeta en la que está; sin valor = en la pantalla de inicio. */
+  folderId?: string
+}
+
+/** Carpeta para agrupar mazos. Puede estar dentro de otra (subcarpeta). */
+export interface Folder {
+  id: string
+  name: string
+  /** Carpeta que la contiene; sin valor = en la pantalla de inicio. */
+  parentId?: string
+  createdAt: number
 }
 
 /** Una tarjeta con su estado de repaso FSRS. Las fechas se guardan como milisegundos. */
@@ -97,6 +108,7 @@ export const db = new Dexie('flashcards') as Dexie & {
   logs: EntityTable<ReviewLog, 'id'>
   settings: EntityTable<Setting, 'key'>
   chats: EntityTable<ChatRecord, 'cardId'>
+  folders: EntityTable<Folder, 'id'>
 }
 
 db.version(1).stores({
@@ -108,6 +120,10 @@ db.version(1).stores({
 
 db.version(2).stores({
   chats: 'cardId, deckId',
+})
+
+db.version(3).stores({
+  folders: 'id, parentId',
 })
 
 export function newId(): string {
