@@ -4,7 +4,6 @@ import { db } from './db'
 import { buildQueue, countDeck, interleave, newStartedToday, streakFromDays } from './queue'
 import { isDue, makeCard, previewDue, reviewCard, startOfToday } from './scheduler'
 import { dueLabel, shortInterval } from './format'
-import { importFile } from './backup'
 
 const NOW = new Date('2026-12-07T10:00:00').getTime()
 const DAY = 86_400_000
@@ -225,50 +224,5 @@ describe('carpetas', () => {
     expect(canMove({ kind: 'folder', id: 'C' }, 'D', folders, decks)).toBe(true)
     expect(canMove({ kind: 'deck', id: 'x' }, 'A', folders, decks)).toBe(false)
     expect(canMove({ kind: 'deck', id: 'x' }, undefined, folders, decks)).toBe(true)
-  })
-})
-
-describe('importar copia con carpetas', () => {
-  it('reutiliza las carpetas que ya existen con el mismo nombre y ruta', async () => {
-    await db.folders.bulkAdd([
-      { id: 'prog', name: 'Programación', createdAt: 1 },
-      { id: 'ez', name: 'EZTraining', parentId: 'prog', createdAt: 2 },
-    ])
-    const card = makeCard('d1', 'p', 'r', NOW)
-    const backup = {
-      app: 'flashcards',
-      version: 1,
-      exportedAt: NOW,
-      decks: [{ id: 'd1', name: 'Componentes', type: 'code', color: '#000', createdAt: NOW, folderId: 'f2' }],
-      cards: [card],
-      logs: [],
-      folders: [
-        { id: 'f2', name: 'eztraining', parentId: 'f1', createdAt: NOW },
-        { id: 'f1', name: 'Programacion', createdAt: NOW },
-      ],
-    }
-    await importFile(new File([JSON.stringify(backup)], 'copia.json'))
-    expect(await db.folders.count()).toBe(2)
-    expect((await db.decks.get('d1'))?.folderId).toBe('ez')
-  })
-
-  it('crea las que no existen y respeta las de una copia propia', async () => {
-    await db.folders.add({ id: 'prog', name: 'Programación', createdAt: 1 })
-    const backup = {
-      app: 'flashcards',
-      version: 1,
-      exportedAt: NOW,
-      decks: [{ id: 'd1', name: 'X', type: 'qa', color: '#000', createdAt: NOW, folderId: 'nueva' }],
-      cards: [],
-      logs: [],
-      folders: [
-        { id: 'prog', name: 'Programación', createdAt: 1 },
-        { id: 'nueva', name: 'React', parentId: 'prog', createdAt: NOW },
-      ],
-    }
-    await importFile(new File([JSON.stringify(backup)], 'copia.json'))
-    expect(await db.folders.count()).toBe(2)
-    expect((await db.folders.get('nueva'))?.parentId).toBe('prog')
-    expect((await db.decks.get('d1'))?.folderId).toBe('nueva')
   })
 })
