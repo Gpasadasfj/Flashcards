@@ -1,6 +1,7 @@
 import { db, DECK_COLORS, newId, type Card, type ChatRecord, type Deck, type Folder, type ReviewLog } from './db'
 import { makeCard } from './scheduler'
 import { setSetting } from './settings'
+import { normalizeFront } from './format'
 
 interface Backup {
   app: 'flashcards'
@@ -79,6 +80,7 @@ async function importBackup(text: string): Promise<string> {
   }
   if (data.app !== 'flashcards' || !Array.isArray(data.decks) || !Array.isArray(data.cards)) throw new Error('El archivo no es una copia de esta app')
   await db.transaction('rw', [db.decks, db.cards, db.logs, db.chats, db.folders], async () => {
+    await reuseExistingFolders(data)
     if (Array.isArray(data.chats)) await db.chats.bulkPut(data.chats)
     if (Array.isArray(data.folders)) await db.folders.bulkPut(data.folders)
     await db.decks.bulkPut(data.decks)
@@ -91,6 +93,45 @@ async function importBackup(text: string): Promise<string> {
     }
   })
   return `Copia importada: ${data.decks.length} ${data.decks.length === 1 ? 'mazo' : 'mazos'} y ${data.cards.length} tarjetas`
+}
+
+/**
+ * Si el archivo trae una carpeta con el mismo nombre y en el mismo sitio que una que ya tienes
+ * (p. ej. «Programación > EZTraining»), usa la tuya en vez de crear otra igual.
+ * Las carpetas cuyo id ya existe (restaurar una copia propia) se quedan como están.
+ */
+async function reuseExistingFolders(data: Backup): Promise<void> {
+  if (!Array.isArray(data.folders) || data.folders.length === 0) return
+  const existing = await db.folders.toArray()
+  const existingIds = new Set(existing.map((f) => f.id))
+  const keyOf = (name: string, parentId: string | undefined) => `${parentId ?? ''}|${normalizeFront(name)}`
+  const byKey = new Map(existing.map((f) => [keyOf(f.name, f.parentId), f.id]))
+  const remap = new Map<string, string>()
+  const kept: Folder[] = []
+
+  // Primero las carpetas padre, para saber ya a qué carpeta real apunta cada hija
+  let pending = [...data.folders]
+  while (pending.length > 0) {
+    const ready = pending.filter((f) => !f.parentId || !pending.some((p) => p.id === f.parentId))
+    if (ready.length === 0) {
+      kept.push(...pending) // referencias circulares: se importan tal cual
+      break
+    }
+    for (const folder of ready) {
+      const parentId = folder.parentId ? (remap.get(folder.parentId) ?? folder.parentId) : undefined
+      const match = existingIds.has(folder.id) ? undefined : byKey.get(keyOf(folder.name, parentId))
+      if (match) {
+        remap.set(folder.id, match)
+      } else {
+        kept.push({ ...folder, parentId })
+        byKey.set(keyOf(folder.name, parentId), folder.id)
+      }
+    }
+    pending = pending.filter((f) => !ready.includes(f))
+  }
+
+  data.folders = kept
+  data.decks = data.decks.map((d) => (d.folderId && remap.has(d.folderId) ? { ...d, folderId: remap.get(d.folderId) } : d))
 }
 
 /** Lee líneas «pregunta;respuesta» con coma, punto y coma o tabulador, y comillas al estilo CSV. */
